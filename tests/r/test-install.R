@@ -1,0 +1,104 @@
+## Offline tests for builder/install.R; nothing is installed.
+
+locate_builder_file <- function(name) {
+    file_arg <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE))
+    candidates <- c(
+        if (length(file_arg)) file.path(dirname(file_arg[1L]), "..", "..", "builder", name),
+        file.path(getwd(), "builder", name)
+    )
+    found <- candidates[file.exists(candidates)]
+    if (!length(found))
+        stop("cannot find builder/", name)
+    normalizePath(found[1L])
+}
+
+ins <- new.env()
+source(locate_builder_file("install.R"), local = ins)
+
+write_context <- function(lock_lines, spec_json) {
+    dir <- tempfile("context")
+    dir.create(dir)
+    writeLines(lock_lines, file.path(dir, "lock.tsv"))
+    writeLines(spec_json, file.path(dir, "spec.json"))
+    dir
+}
+
+## Lock files.
+context <- write_context(c("package\tversion", "a\t1.0", "b\t2.0", "c\t1.5", "d\t1.0-3", "e\t0.1"),
+                         '{"packages":[{"deps":true,"name":"a","suggests":false}],"schema":1}')
+lock <- ins$read_lock(file.path(context, "lock.tsv"))
+stopifnot(identical(lock$package, c("a", "b", "c", "d", "e")))
+stopifnot(identical(lock$version, c("1.0", "2.0", "1.5", "1.0-3", "0.1")))
+bad <- tempfile()
+writeLines(c("name\tversion", "a\t1"), bad)
+stopifnot(inherits(try(ins$read_lock(bad), silent = TRUE), "try-error"))
+
+## Packages to install: missing ones and those installed at a lower version.
+installed <- c(a = "1.0", b = "1.9", c = "1.6", d = "1.0-2")
+stopifnot(identical(ins$todo_packages(lock, installed), c("b", "d", "e")))
+stopifnot(identical(ins$missing_packages(lock, installed), "e"))
+stopifnot(identical(ins$todo_packages(lock[0, ], installed), character()))
+stopifnot(identical(ins$todo_packages(lock, character()), lock$package))
+
+## Installed versions come from the first library that has a package.
+versions <- ins$installed_versions()
+stopifnot(!anyDuplicated(names(versions)), "jsonlite" %in% names(versions))
+
+## Load check of deps = true entries in a fresh R session.
+entries <- list(list(name = "stats", deps = TRUE, suggests = FALSE),
+                list(name = "notAnInstalledPkg", deps = TRUE, suggests = FALSE),
+                list(name = "alsoNotInstalled", deps = FALSE, suggests = TRUE))
+stopifnot(identical(unname(ins$load_failures(entries)), "notAnInstalledPkg"))
+stopifnot(identical(unname(ins$load_failures(list())), character()))
+
+## Reports.
+report_dir <- tempfile("report")
+ins$write_reports(report_dir, context, lock, installed, "e", "x")
+stopifnot(setequal(list.files(report_dir), c("spec.json", "lock.tsv", "installed.tsv",
+                                             "missing.txt", "load-failures.txt")))
+stopifnot(identical(readLines(file.path(report_dir, "installed.tsv")),
+                    c("package\tversion", "a\t1.0", "b\t1.9", "c\t1.6", "d\t1.0-2")))
+stopifnot(identical(readLines(file.path(report_dir, "missing.txt")), "e"))
+stopifnot(identical(readLines(file.path(report_dir, "load-failures.txt")), "x"))
+stopifnot(identical(readLines(file.path(report_dir, "lock.tsv")), readLines(file.path(context, "lock.tsv"))))
+
+## Packages still missing after the first call are retried together, so that
+## install.packages() orders them by dependency.
+calls <- list()
+real_installed_versions <- ins$installed_versions
+ins$installed_versions <- function() c(zz = "1.0")
+ins$install <- function(packages) calls[[length(calls) + 1L]] <<- packages
+ins$install_lock(data.frame(package = c("IRanges", "S4Vectors", "zz"), version = "1.0"))
+stopifnot(identical(calls, list(c("IRanges", "S4Vectors"), c("IRanges", "S4Vectors"))))
+ins$installed_versions <- real_installed_versions
+
+## main(): strict mode decides the exit status; installs are stubbed.
+ins$configure <- function() invisible()
+installs <- list()
+ins$install <- function(packages) installs[[length(installs) + 1L]] <<- packages
+
+have <- ins$installed_versions()[["jsonlite"]]
+ok_context <- write_context(c("package\tversion", paste0("jsonlite\t", have)),
+                            '{"packages":[{"deps":true,"name":"jsonlite","suggests":false}],"schema":1}')
+run_main <- function(context, strict) {
+    report <- tempfile("report")
+    Sys.setenv(STRICT = strict, REPORT_DIR = report)
+    on.exit(Sys.unsetenv(c("STRICT", "REPORT_DIR")))
+    list(status = ins$main(context), report = report)
+}
+res <- run_main(ok_context, "1")
+stopifnot(identical(res$status, 0L), !length(installs))
+stopifnot(identical(readLines(file.path(res$report, "missing.txt")), character()))
+
+missing_context <- write_context(c("package\tversion", "notAnInstalledPkg\t1.0"),
+                                 '{"packages":[{"deps":true,"name":"notAnInstalledPkg","suggests":false}],"schema":1}')
+res <- run_main(missing_context, "1")
+stopifnot(identical(res$status, 1L))
+stopifnot(identical(installs, list("notAnInstalledPkg", "notAnInstalledPkg")))
+stopifnot(identical(readLines(file.path(res$report, "missing.txt")), "notAnInstalledPkg"))
+stopifnot(identical(readLines(file.path(res$report, "load-failures.txt")), "notAnInstalledPkg"))
+stopifnot(identical(run_main(missing_context, "0")$status, 0L))
+stopifnot(inherits(try(ins$main(character()), silent = TRUE), "try-error"))
+
+## jsonlite is already available here, so nothing is installed.
+stopifnot(is.null(ins$ensure_jsonlite(character())), "jsonlite" %in% loadedNamespaces())

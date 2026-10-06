@@ -1,0 +1,59 @@
+{
+  "schema": 1,
+  "github": {
+    "owner": "biocpkgcontainers",
+    "builder_repo": "biocpkgcontainers",
+    "builder_branch": "devel",
+    "combos_repo": "combos",
+    "combos_branch": "main",
+    "build_workflow": "build.yml",
+    "alias_workflow": "alias.yml",
+    "index_workflow": "index.yml",
+    "data_branch": "data",
+    "state_branch": "build-state"
+  },
+  "registry": "ghcr.io",
+  "images": {
+    "package": {
+      "bioconductor": "biocpkg-{lid}",
+      "bioc2u": "biocpkg-bioc2u-{lid}"
+    },
+    "combo": {
+      "bioconductor": "biocpkg-combo-{lid}",
+      "bioc2u": "biocpkg-combo-bioc2u-{lid}"
+    }
+  },
+  "tags": {
+    "release": ["{bioc_branch}", "release"],
+    "devel": ["devel"]
+  },
+  "bases": {
+    "bioconductor": {
+      "release": "ghcr.io/bioconductor/bioconductor:{bioc_branch}",
+      "devel": "ghcr.io/bioconductor/bioconductor:devel"
+    },
+    "bioc2u": {
+      "release": "ghcr.io/bioconductor/bioc2u-user:noble-bioc-{version}",
+      "devel": "ghcr.io/bioconductor/bioc2u-user:noble-bioc-{version}"
+    }
+  },
+  "package_targets": [
+    {"branch": "devel", "variant": "bioconductor"},
+    {"branch": "release", "variant": "bioconductor"},
+    {"branch": "release", "variant": "bioc2u"}
+  ],
+  "package_repos": ["BioCsoft"],
+  "limits": {
+    "max_selected": 100,
+    "max_install": 2500,
+    "max_targets": 4
+  },
+  "batching": {
+    "max_weight": 2000,
+    "max_items": 20,
+    "max_jobs": 250,
+    "max_parallel": 16,
+    "request_max_jobs": 20,
+    "request_max_parallel": 4
+  }
+}

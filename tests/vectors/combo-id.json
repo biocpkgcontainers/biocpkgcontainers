@@ -1,0 +1,116 @@
+[
+  {
+    "spec": {
+      "schema": 1,
+      "packages": [
+        {
+          "name": "DESeq2",
+          "deps": true,
+          "suggests": false
+        }
+      ]
+    },
+    "canonical": "{\"packages\":[{\"deps\":true,\"name\":\"DESeq2\",\"suggests\":false}],\"schema\":1}",
+    "id": "e9378fa271a8061d"
+  },
+  {
+    "spec": {
+      "schema": 1,
+      "packages": [
+        {
+          "name": "limma",
+          "deps": true,
+          "suggests": true
+        },
+        {
+          "name": "DESeq2",
+          "deps": true,
+          "suggests": false
+        }
+      ]
+    },
+    "canonical": "{\"packages\":[{\"deps\":true,\"name\":\"DESeq2\",\"suggests\":false},{\"deps\":true,\"name\":\"limma\",\"suggests\":true}],\"schema\":1}",
+    "id": "434da92b86a4178f"
+  },
+  {
+    "spec": {
+      "schema": 1,
+      "packages": [
+        {
+          "name": "ggplot2",
+          "deps": false,
+          "suggests": false
+        },
+        {
+          "name": "Biobase",
+          "deps": true,
+          "suggests": false
+        },
+        {
+          "name": "data.table",
+          "deps": true,
+          "suggests": true
+        }
+      ]
+    },
+    "canonical": "{\"packages\":[{\"deps\":true,\"name\":\"Biobase\",\"suggests\":false},{\"deps\":true,\"name\":\"data.table\",\"suggests\":true},{\"deps\":false,\"name\":\"ggplot2\",\"suggests\":false}],\"schema\":1}",
+    "id": "54a5e95d4d8b594d"
+  },
+  {
+    "spec": {
+      "schema": 1,
+      "packages": [
+        {
+          "suggests": true,
+          "deps": true,
+          "name": "BiocGenerics"
+        }
+      ]
+    },
+    "canonical": "{\"packages\":[{\"deps\":true,\"name\":\"BiocGenerics\",\"suggests\":true}],\"schema\":1}",
+    "id": "f7fdee5e7385bce7"
+  },
+  {
+    "spec": {
+      "schema": 1,
+      "packages": [
+        {
+          "name": "SummarizedExperiment",
+          "deps": true,
+          "suggests": true
+        }
+      ]
+    },
+    "canonical": "{\"packages\":[{\"deps\":true,\"name\":\"SummarizedExperiment\",\"suggests\":true}],\"schema\":1}",
+    "id": "796a2c1726cd1344"
+  },
+  {
+    "spec": {
+      "schema": 1,
+      "packages": [
+        {
+          "name": "a4",
+          "deps": true,
+          "suggests": false
+        },
+        {
+          "name": "A4",
+          "deps": true,
+          "suggests": false
+        },
+        {
+          "name": "Zelig",
+          "deps": true,
+          "suggests": false
+        },
+        {
+          "name": "abc.data",
+          "deps": false,
+          "suggests": true
+        }
+      ]
+    },
+    "canonical": "{\"packages\":[{\"deps\":true,\"name\":\"A4\",\"suggests\":false},{\"deps\":true,\"name\":\"Zelig\",\"suggests\":false},{\"deps\":true,\"name\":\"a4\",\"suggests\":false},{\"deps\":false,\"name\":\"abc.data\",\"suggests\":true}],\"schema\":1}",
+    "id": "1c552533733663c3"
+  }
+]

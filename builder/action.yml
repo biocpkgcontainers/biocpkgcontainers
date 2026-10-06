@@ -1,0 +1,109 @@
+name: Build a batch of biocpkgcontainers images
+description: >-
+  Resolve the packages of every image in a batch file inside its base image,
+  build the images whose fingerprint changed, and push them to ghcr.io.
+
+inputs:
+  batch-file:
+    description: Path of the batch JSON file.
+    required: true
+  registry-token:
+    description: Token for ghcr.io with packages write access, normally secrets.GITHUB_TOKEN.
+    required: false
+    default: ""
+  push:
+    description: Push the images ("true" or "false").
+    required: false
+    default: "true"
+  strict:
+    description: Fail an image when a package does not install or load ("true" or "false").
+    required: false
+    default: "true"
+  force:
+    description: Rebuild images whose fingerprint is unchanged ("true" or "false").
+    required: false
+    default: "false"
+  results-file:
+    description: Path of the results JSON file to write; defaults to a file in the runner's temporary directory.
+    required: false
+    default: ""
+  time-budget:
+    description: Seconds after which no further image is started; the images not started are deferred.
+    required: false
+    default: "18000"
+
+outputs:
+  results:
+    description: Path of the results JSON file.
+    value: ${{ steps.build.outputs.results }}
+
+runs:
+  using: composite
+  steps:
+    - name: Validate inputs
+      shell: bash
+      env:
+        BATCH_FILE: ${{ inputs.batch-file }}
+        HAS_TOKEN: ${{ inputs.registry-token != '' }}
+        PUSH: ${{ inputs.push }}
+        STRICT: ${{ inputs.strict }}
+        FORCE: ${{ inputs.force }}
+        TIME_BUDGET: ${{ inputs.time-budget }}
+      run: |
+        set -euo pipefail
+        for flag in "PUSH=$PUSH" "STRICT=$STRICT" "FORCE=$FORCE"; do
+          case "${flag#*=}" in
+            true|false) ;;
+            *) echo "::error::${flag%%=*} must be true or false"; exit 1 ;;
+          esac
+        done
+        if ! [[ "$TIME_BUDGET" =~ ^[1-9][0-9]*$ ]]; then
+          echo "::error::time-budget must be a positive number of seconds"; exit 1
+        fi
+        if [ ! -f "$BATCH_FILE" ]; then
+          echo "::error::batch file not found: ${BATCH_FILE}"; exit 1
+        fi
+        if [ "$PUSH" = true ] && [ "$HAS_TOKEN" != true ]; then
+          echo "::error::registry-token is required to push"; exit 1
+        fi
+
+    - name: Reclaim disk space
+      shell: bash
+      run: |
+        before=$(df -BG --output=avail / | tail -1 | tr -dc '0-9')
+        sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
+                    /usr/share/swift /usr/local/share/powershell /opt/hostedtoolcache/CodeQL \
+                    2>/dev/null || true
+        docker image prune --all --force >/dev/null 2>&1 || true
+        after=$(df -BG --output=avail / | tail -1 | tr -dc '0-9')
+        echo "free disk: ${before}G -> ${after}G"
+
+    - name: Log in to ghcr.io
+      if: inputs.push == 'true'
+      uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+      with:
+        registry: ghcr.io
+        username: ${{ github.actor }}
+        password: ${{ inputs.registry-token }}
+
+    - name: Build
+      id: build
+      shell: bash
+      env:
+        BATCH_FILE: ${{ inputs.batch-file }}
+        REGISTRY_TOKEN: ${{ inputs.registry-token }}
+        PUSH: ${{ inputs.push }}
+        STRICT: ${{ inputs.strict }}
+        FORCE: ${{ inputs.force }}
+        RESULTS_FILE: ${{ inputs.results-file }}
+        TIME_BUDGET: ${{ inputs.time-budget }}
+      run: |
+        set -euo pipefail
+        results="${RESULTS_FILE:-${RUNNER_TEMP}/bpc-results.json}"
+        echo "results=${results}" >> "$GITHUB_OUTPUT"
+        args=(--batch "$BATCH_FILE" --builder-dir "$GITHUB_ACTION_PATH"
+              --workdir "${RUNNER_TEMP}/bpc-work" --results "$results" --time-budget "$TIME_BUDGET")
+        if [ "$PUSH" = true ]; then args+=(--push); fi
+        if [ "$STRICT" = true ]; then args+=(--strict); fi
+        if [ "$FORCE" = true ]; then args+=(--force); fi
+        python3 "${GITHUB_ACTION_PATH}/../scripts/build_batch.py" "${args[@]}"
