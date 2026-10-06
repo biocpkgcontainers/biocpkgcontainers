@@ -1,0 +1,147 @@
+{
+  "aliases": [
+    {
+      "blob_sha": "3da516d47550d76eab405983ef9fcb0821d73a08",
+      "combo": "e9378fa271a8061d",
+      "text": "{\n  \"combo\": \"e9378fa271a8061d\"\n}\n"
+    },
+    {
+      "blob_sha": "85a0057fbb98210c6ae756a8698421abc8f43a4a",
+      "combo": "434da92b86a4178f",
+      "text": "{\n  \"combo\": \"434da92b86a4178f\"\n}\n"
+    },
+    {
+      "blob_sha": "c83d2101de7301fae3d2716f13909bd5ecaf3b9c",
+      "combo": "0123456789abcdef",
+      "text": "{\n  \"combo\": \"0123456789abcdef\"\n}\n"
+    }
+  ],
+  "generator": "scripts/bpc/combos.py format_spec_file / format_alias_file",
+  "specs": [
+    {
+      "id": "e9378fa271a8061d",
+      "spec": {
+        "packages": [
+          {
+            "deps": true,
+            "name": "DESeq2",
+            "suggests": false
+          }
+        ],
+        "schema": 1
+      },
+      "targets": [
+        {
+          "branch": "release",
+          "variant": "bioconductor"
+        }
+      ],
+      "text": "{\n  \"packages\": [\n    {\n      \"deps\": true,\n      \"name\": \"DESeq2\",\n      \"suggests\": false\n    }\n  ],\n  \"schema\": 1,\n  \"targets\": [\n    {\n      \"branch\": \"release\",\n      \"variant\": \"bioconductor\"\n    }\n  ]\n}\n"
+    },
+    {
+      "id": "434da92b86a4178f",
+      "spec": {
+        "packages": [
+          {
+            "deps": true,
+            "name": "limma",
+            "suggests": true
+          },
+          {
+            "deps": true,
+            "name": "DESeq2",
+            "suggests": false
+          }
+        ],
+        "schema": 1
+      },
+      "targets": [
+        {
+          "branch": "release",
+          "variant": "bioc2u"
+        },
+        {
+          "branch": "devel",
+          "variant": "bioconductor"
+        },
+        {
+          "branch": "release",
+          "variant": "bioconductor"
+        }
+      ],
+      "text": "{\n  \"packages\": [\n    {\n      \"deps\": true,\n      \"name\": \"DESeq2\",\n      \"suggests\": false\n    },\n    {\n      \"deps\": true,\n      \"name\": \"limma\",\n      \"suggests\": true\n    }\n  ],\n  \"schema\": 1,\n  \"targets\": [\n    {\n      \"branch\": \"devel\",\n      \"variant\": \"bioconductor\"\n    },\n    {\n      \"branch\": \"release\",\n      \"variant\": \"bioc2u\"\n    },\n    {\n      \"branch\": \"release\",\n      \"variant\": \"bioconductor\"\n    }\n  ]\n}\n"
+    },
+    {
+      "id": "bf1f76b96e04cc91",
+      "spec": {
+        "packages": [
+          {
+            "deps": false,
+            "name": "ggplot2",
+            "suggests": false
+          },
+          {
+            "deps": true,
+            "name": "Biobase",
+            "suggests": false
+          },
+          {
+            "deps": true,
+            "name": "data.table",
+            "suggests": true
+          },
+          {
+            "deps": true,
+            "name": "a4",
+            "suggests": false
+          },
+          {
+            "deps": true,
+            "name": "A4",
+            "suggests": false
+          }
+        ],
+        "schema": 1
+      },
+      "targets": [
+        {
+          "branch": "devel",
+          "variant": "bioconductor"
+        },
+        {
+          "branch": "devel",
+          "variant": "bioc2u"
+        },
+        {
+          "branch": "release",
+          "variant": "bioc2u"
+        },
+        {
+          "branch": "release",
+          "variant": "bioconductor"
+        }
+      ],
+      "text": "{\n  \"packages\": [\n    {\n      \"deps\": true,\n      \"name\": \"A4\",\n      \"suggests\": false\n    },\n    {\n      \"deps\": true,\n      \"name\": \"Biobase\",\n      \"suggests\": false\n    },\n    {\n      \"deps\": true,\n      \"name\": \"a4\",\n      \"suggests\": false\n    },\n    {\n      \"deps\": true,\n      \"name\": \"data.table\",\n      \"suggests\": true\n    },\n    {\n      \"deps\": false,\n      \"name\": \"ggplot2\",\n      \"suggests\": false\n    }\n  ],\n  \"schema\": 1,\n  \"targets\": [\n    {\n      \"branch\": \"devel\",\n      \"variant\": \"bioc2u\"\n    },\n    {\n      \"branch\": \"devel\",\n      \"variant\": \"bioconductor\"\n    },\n    {\n      \"branch\": \"release\",\n      \"variant\": \"bioc2u\"\n    },\n    {\n      \"branch\": \"release\",\n      \"variant\": \"bioconductor\"\n    }\n  ]\n}\n"
+    },
+    {
+      "id": "fe099ff76f122f9d",
+      "spec": {
+        "packages": [
+          {
+            "deps": false,
+            "name": "S4Vectors",
+            "suggests": true
+          }
+        ],
+        "schema": 1
+      },
+      "targets": [
+        {
+          "branch": "devel",
+          "variant": "bioconductor"
+        }
+      ],
+      "text": "{\n  \"packages\": [\n    {\n      \"deps\": false,\n      \"name\": \"S4Vectors\",\n      \"suggests\": true\n    }\n  ],\n  \"schema\": 1,\n  \"targets\": [\n    {\n      \"branch\": \"devel\",\n      \"variant\": \"bioconductor\"\n    }\n  ]\n}\n"
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "name": "biocpkgcontainers-site",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "build": "vite build",
+    "dev": "vite build && wrangler dev",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.node.json && tsc -p tsconfig.worker.json && tsc -p tsconfig.web.json",
+    "deploy": "vite build && wrangler deploy",
+    "deploy:www": "wrangler deploy -c www/wrangler.jsonc"
+  },
+  "dependencies": {
+    "preact": "11.0.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261006.1",
+    "@preact/preset-vite": "2.10.6",
+    "@types/node": "22.20.5",
+    "typescript": "7.0.2",
+    "vite": "8.3.3",
+    "vitest": "5.0.3",
+    "wrangler": "4.147.0"
+  },
+  "overrides": {
+    "sharp": "0.35.5"
+  }
+}
