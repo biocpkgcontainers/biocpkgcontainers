@@ -1,135 +1,294 @@
 # biocpkgcontainers
 
-Container images for individual Bioconductor packages. Each image holds one
-package plus everything that package declares in `DESCRIPTION` — `Depends`,
-`Imports`, `LinkingTo` **and `Suggests`** — so that vignettes, examples and the
-package's own test suite all run inside it.
+Container images for Bioconductor packages, published under
+`ghcr.io/biocpkgcontainers`. Every Bioconductor software package has an image
+with the package, its dependencies and the packages it suggests. Combination
+images hold a requested set of packages from Bioconductor and CRAN.
 
-Two images are built per package, differing only in the base they start from:
-
-| variant | base image | image name |
-| --- | --- | --- |
-| `bioconductor` | `ghcr.io/bioconductor/bioconductor:<branch>` | `ghcr.io/<owner>/biocpkg-<package>:<branch>` |
-| `bioc2u` | `ghcr.io/bioconductor/bioc2u-user:noble` | `ghcr.io/<owner>/biocpkg-bioc2u-<package>:<branch>` |
-
-The package name is lowercased for the registry. Both variants install through
-the same `Rscript` path (`docker/install.R`); on the bioc2u base, `bspm`
-transparently redirects those calls at the bioc2u/r2u apt binaries.
-
-## How a sweep runs
-
-```
-Generate manifest  ->  manifests/<branch>/pkglists/<Package>.txt   (committed)
-Dispatch builds    ->  splits the package list into shards
-Build shard  x N   ->  one matrix job per package -> build + push
+```sh
+docker pull ghcr.io/biocpkgcontainers/biocpkg-deseq2:release
 ```
 
-A single workflow run is capped at 256 jobs, and there are ~2,400 software
-packages per branch, so the sweep cannot be one matrix. `dispatch.yml` shards the
-list and fires one `build-shard.yml` run per shard per variant. The built-in
-`GITHUB_TOKEN` is sufficient — `workflow_dispatch` is an explicit exception to
-the rule that token-triggered events do not start new runs.
+Find a package's image at [biocpkgcontainers.org](https://biocpkgcontainers.org)
+and request a combination at
+[biocpkgcontainers.org/request](https://biocpkgcontainers.org/request).
 
-### 1. Generate the manifest
+## Images
 
-Run **Generate manifest** (branch `devel` by default). It runs
-`scripts/bioc_pkgs.R` inside `ghcr.io/bioconductor/bioconductor:<branch>` so that
-`BiocManager` reports the matching Bioconductor version, and commits the result
-under `manifests/<branch>/`:
+### Names
 
-| file | contents |
-| --- | --- |
-| `packages.txt` | every package that gets an image |
-| `pkglists/<Package>.txt` | the full install list for that one package |
-| `manifest.json` | the same data plus CRAN/Bioconductor split and per-package versions |
-| `summary.csv` | one row per package: version, install counts |
-| `unresolved.txt` | declared dependencies available from neither CRAN nor Bioconductor |
+| Image | Repository |
+|---|---|
+| Package, `bioconductor` base | `ghcr.io/biocpkgcontainers/biocpkg-<package>` |
+| Package, `bioc2u` base | `ghcr.io/biocpkgcontainers/biocpkg-bioc2u-<package>` |
+| Combination, `bioconductor` base | `ghcr.io/biocpkgcontainers/biocpkg-combo-<id>` |
+| Combination, `bioc2u` base | `ghcr.io/biocpkgcontainers/biocpkg-combo-bioc2u-<id>` |
 
-It is on a weekly schedule; devel moves daily, so regenerate before a sweep.
+`<package>` is the R package name in lowercase. `<id>` is a 16-character combo
+id or an approved custom name.
 
-### 2. Dispatch
+### Tags
 
-Run **Dispatch builds**. Useful inputs:
+| Bioconductor branch | Tags |
+|---|---|
+| release | `RELEASE_<x>_<y>` of the current release, such as `RELEASE_3_23`, and `release` |
+| devel | `devel` |
 
-- `variant` — `both` (default), `bioconductor`, or `bioc2u`
-- `shard_size` — packages per shard, default 200, hard maximum 255
-- `max_parallel` — concurrent builds inside one shard, default 16
-- `filter` — regex, to sweep a subset
-- `limit` — stop after N packages
-- `dispatch_delay` — seconds between dispatches, default 10. The
-  `workflow_dispatch` API returns 500 under a rapid burst; each shard is retried
-  with backoff, and a shard that never lands fails the run rather than quietly
-  disappearing from the sweep. Raise this if you still see 500s.
-- `dry_run` — print the plan and dispatch nothing
+Bioconductor versions come from
+[bioconductor.org/config.yaml](https://bioconductor.org/config.yaml). A
+`RELEASE_<x>_<y>` tag is no longer updated once the next release replaces it.
 
-Start with a dry run, then a small real one:
-
-```
-filter = ^DESeq2$|^limma$    variant = both    dry_run = false
+```text
+ghcr.io/biocpkgcontainers/biocpkg-deseq2:devel
+ghcr.io/biocpkgcontainers/biocpkg-deseq2:RELEASE_3_23
+ghcr.io/biocpkgcontainers/biocpkg-bioc2u-deseq2:release
+ghcr.io/biocpkgcontainers/biocpkg-combo-434da92b86a4178f:release
+ghcr.io/biocpkgcontainers/biocpkg-combo-bioc2u-my-rnaseq:RELEASE_3_23
 ```
 
-### 3. Retry
+### Bases
 
-**Build one package** rebuilds a single image. Failed packages are listed in each
-shard run's summary and uploaded as `failed-<variant>-<package>` artifacts.
+| Variant | Base image | Branches |
+|---|---|---|
+| `bioconductor` | `ghcr.io/bioconductor/bioconductor:RELEASE_<x>_<y>` for release, `ghcr.io/bioconductor/bioconductor:devel` for devel | release, devel |
+| `bioc2u` | `ghcr.io/bioconductor/bioc2u-user:noble-bioc-<version>` | release |
 
-## Dependency semantics
+A build uses the base pinned by digest. Packages are installed with
+`BiocManager::install()` from the repositories the base is configured for. On
+`bioc2u`, bspm installs the Debian binary packages (`r-bioc-*`, `r-cran-*`)
+where they exist; the rest are installed from source.
 
-`scripts/bioc_pkgs.R` resolves, for each package:
+### Contents
 
-```r
-tools::package_dependencies(pkg, db, which = "most", recursive = "strong")
+A package image adds to its base:
+
+- the package;
+- its strong dependencies (`Depends`, `Imports`, `LinkingTo`), recursively;
+- every package in its `Suggests`, each with its strong dependencies.
+
+Packages suggested by suggested packages are not installed. A suggested package
+that is in no repository is skipped; a strong dependency that is in no
+repository means the image is not built. Packages with priority `base` come with
+R, and packages the base already has at the resolved version or newer are not
+reinstalled. An image installs at most 2,500 packages (`limits.max_install`).
+
+A combination image applies the same rules to each package of its spec, with
+dependencies and Suggests chosen per package.
+
+A build fails and nothing is pushed when a resolved package does not install or
+a package requested with its dependencies does not load with
+`requireNamespace()`.
+
+Every image records its build in `/usr/local/share/biocpkgcontainers`:
+
+| File | Contents |
+|---|---|
+| `spec.json` | Requested packages with their `deps` and `suggests` settings |
+| `lock.tsv` | Every resolved package and its version |
+| `installed.tsv` | Installed version of each resolved package |
+| `missing.txt` | Resolved packages that did not install |
+| `load-failures.txt` | Requested packages that failed to load |
+
+and in its labels:
+
+| Label | Value |
+|---|---|
+| `org.biocpkgcontainers.kind` | `package` or `combo` |
+| `org.biocpkgcontainers.id` | Package name or combo id |
+| `org.biocpkgcontainers.spec` | Canonical spec JSON |
+| `org.biocpkgcontainers.branch` | `devel` or `RELEASE_<x>_<y>` |
+| `org.biocpkgcontainers.bioc-version` | Bioconductor version, such as `3.23` |
+| `org.biocpkgcontainers.variant` | `bioconductor` or `bioc2u` |
+| `org.biocpkgcontainers.base` | Base image pinned by digest |
+| `org.biocpkgcontainers.fingerprint` | Build fingerprint |
+
+## Combination images
+
+The [request page](https://biocpkgcontainers.org/request) takes 1 to 100
+packages from Bioconductor or CRAN, whether to install each one's dependencies
+and Suggests, and 1 to 4 targets (branch and variant). A request adds
+`specs/<id>.json` to the
+[combos repository](https://github.com/biocpkgcontainers/combos) and starts a
+build of its new targets. The id is computed from the packages and their
+settings, so the same combination always has the same images; requesting it
+again adds any new targets. The images and builds of a combination are listed at
+`https://biocpkgcontainers.org/c/<id>`.
+
+A request can also ask for a custom name. It opens a pull request in the combos
+repository; after the pull request is merged, the images are also published
+with `<name>` in place of the id and the same tags. The combos repository
+documents the file format, the id computation and the rules for names.
+
+## Rebuilds
+
+The fingerprint of an image is the SHA-256 of:
+
+- `builder/Dockerfile`, `builder/install.R` and `builder/resolve.R`;
+- the digest of the base image;
+- the canonical spec;
+- every resolved package and version, and on `bioc2u` the candidate Debian
+  package version.
+
+The Build images workflow runs daily at 04:17 UTC. It resolves every image
+inside its pinned base and builds the images that do not exist or whose
+`org.biocpkgcontainers.fingerprint` label differs from the new fingerprint. A
+custom-name repository that lacks the current image of its combination gets a
+copy of it.
+
+Images are packed into batches by estimated build cost, one build job per
+batch: package images before combination images and, within each kind, new
+images first, then outdated ones, then those whose last build failed. Batches
+beyond `batching.max_jobs` (250) wait for the next run. After `n` consecutive
+failed builds an image waits 2^(n-1) days, at most 16, before it is built
+again; a change to the builder files, or a run with `force` or `ids`, retries
+it at once.
+
+## Workflows
+
+| Workflow | Runs | Does |
+|---|---|---|
+| `build.yml` | Daily at 04:17 UTC, on request from the site, manually | Plans, builds and pushes images; records failures on the `build-state` branch |
+| `index.yml` | Daily at 03:41 UTC, manually | Builds the package index of both branches on the `data` branch, read by the site |
+| `alias.yml` | When a custom name is merged in the combos repository | Copies a combination's images to the custom name |
+| `test.yml` | Pushes to `devel`, pull requests | Python, R and site tests |
+
+Inputs of `build.yml`:
+
+| Input | Default | Effect |
+|---|---|---|
+| `scope` | `all` | `all`, `packages` or `combos` |
+| `ids` | `[]` | JSON list of package names or combo ids; `[]` for every image in scope |
+| `branches` | `release,devel` | Comma-separated branches |
+| `variants` | `bioconductor,bioc2u` | Comma-separated variants |
+| `force` | `false` | Rebuild images that are up to date |
+| `max_jobs` | `250` | Maximum build jobs; further batches wait for a later run |
+| `max_parallel` | `16` | Maximum concurrent build jobs |
+| `dry_run` | `false` | Plan without building |
+
+## Planning and building locally
+
+Requirements: Docker, Python 3.11 or later (standard library only) and network
+access to ghcr.io and bioconductor.org.
+
+### Plan
+
+```sh
+python3 scripts/plan.py --out plan --scope packages --ids '["DESeq2","limma"]' \
+  --branches release --variants bioconductor
 ```
 
-`which = "most"` reads `Depends`, `Imports`, `LinkingTo` and `Suggests` off the
-target package; `recursive = "strong"` then follows only `Depends`/`Imports`/
-`LinkingTo` down the tree. That is exactly what has to be present for the package
-and everything it suggests to load — suggests-of-suggests are not required and
-are not pulled in.
+`plan.py` pulls the base of each target, runs `resolve.R` inside it and
+compares the fingerprints with the labels in the registry. Package images are
+planned for the targets in `package_targets` of `config/project.json`;
+combination images only when `--combos-dir` is given. It writes:
 
-The lists are **per package and not deduplicated across packages**. A dependency
-shared by fifty packages appears in all fifty lists, because each one becomes its
-own image. For Bioconductor devel that is ~2,400 packages and ~286,000
-package-install events, a median of 115 and a maximum of 417 packages per image.
+| File | Contents |
+|---|---|
+| `plan/plan.json` | Build matrix and summary |
+| `plan/batches/<n>.json` | One batch per build job |
+| `plan/resolution.json` | Resolution result of every image |
+| `plan/summary.md` | Summary tables |
 
-Packages shipped with R (`Priority: base`) are excluded. Recommended packages are
-not, since they are guaranteed in the Bioconductor image but not in every base.
-Anything a package declares that is in no configured repository — archived on
-CRAN, deprecated out of Bioconductor — is dropped from the install list and
-reported in `unresolved.txt` rather than being allowed to fail the build.
+| Option | Default | Effect |
+|---|---|---|
+| `--out DIR` | required | Output directory; `DIR/batches` must be empty |
+| `--scope` | `all` | `all`, `packages` or `combos` |
+| `--ids JSON` | every image | JSON list of package names or combo ids |
+| `--branches` | `release,devel` | Comma-separated branches |
+| `--variants` | `bioconductor,bioc2u` | Comma-separated variants |
+| `--combos-dir DIR` | none | Checkout of the combos repository |
+| `--force` | off | Plan images that are up to date |
+| `--only-missing` | off | Plan only images missing from one of their repositories |
+| `--failures FILE` | none | `failures.json` of earlier runs, for the retry delay |
+| `--max-jobs`, `--max-weight`, `--max-items` | `batching` in the configuration | Batch limits |
+| `--owner` | `github.owner` in the configuration | Registry owner |
+| `--config` | `config/project.json` | Project configuration |
+| `--builder-dir` | `builder` | Builder files used for resolution and the fingerprint |
+| `--prune-bases` | off | Remove each base image once its target is planned |
 
-## Running the generator locally
+### Build a batch
 
-```bash
-Rscript scripts/bioc_pkgs.R --outdir=manifests/devel
-Rscript scripts/bioc_pkgs.R --outdir=/tmp/m --pkgs=DESeq2,limma   # quick check
+```sh
+python3 scripts/build_batch.py --batch plan/batches/1.json --builder-dir builder \
+  --workdir /tmp/bpc --results results.json --strict
 ```
 
-Building one image locally, using a list the generator produced:
+`build_batch.py` builds the images of a batch whose fingerprint changed;
+`--force` builds all of them and `--push` pushes them. After each image it
+removes the image and runs `docker builder prune --force`, which clears the
+Docker build cache.
 
-```bash
-mkdir -p ctx && cp docker/Dockerfile docker/install.R ctx/
-cp manifests/devel/pkglists/DESeq2.txt ctx/pkgs.txt
-docker build ctx --build-arg PACKAGE=DESeq2 \
-  --build-arg BASE_IMAGE=ghcr.io/bioconductor/bioconductor:devel -t biocpkg-deseq2:devel
+Before each image it rewrites the results file and the step summary, with that
+image as `failed` and the images after it as `deferred`, so a job that is
+killed keeps the results of the images it finished. With `--time-budget
+SECONDS`, no image is started once that many seconds have passed and the rest
+are `deferred`; the build action passes 18000 (input `time-budget`). A
+`deferred` image neither adds to nor clears its failure record.
+
+### Resolve and build one image
+
+`resolve.R` runs inside a base image and resolves against that image's
+repositories:
+
+```text
+Rscript resolve.R --in=items.json --out=locks.json [--max-install=2500]
+Rscript resolve.R --list=BioCsoft[,BioCexp] --out=packages.json
 ```
 
-Every image records what it was asked for at
-`/usr/local/share/biocpkgcontainers/` — `requested.txt`, `installed.tsv` and
-`missing.txt`.
+`--in` reads `{"items": [{"key", "spec"}]}` and writes, for each key, `ok`,
+`error`, `lock` (rows of `package`, `version`, `repo`, `needs_compilation`, and
+`apt` on `bioc2u`) and `dropped` (suggested packages in no repository). `--list`
+writes the packages of the named repositories.
 
-## Before the first full sweep
+To build one image that stays in the local Docker image store:
 
-- **Registry visibility.** New GHCR packages under a user account are private,
-  and GitHub exposes no REST endpoint to change that — it is a per-package
-  setting in the UI. At this scale, decide up front whether the images stay
-  private and are pulled with a token, or are published under an organisation.
-- **Storage.** Roughly 4,800 images per branch. Base layers are shared, but each
-  image's R library layer is its own and typically runs to gigabytes. Public
-  packages do not count against a storage quota; private ones do.
-- **`STRICT`.** Builds fail by default if any requested package does not install,
-  so a published image always contains what it claims. Set `strict = false` on a
-  dispatch to publish partial images and read `missing.txt` inside them instead.
-- **The `bioc2u` base is not branch-tagged.** `:noble` tracks the current devel
-  build. To pin it, pass `base_image` (for example
-  `ghcr.io/bioconductor/bioc2u-user:noble-bioc-3.23`).
+```sh
+base=ghcr.io/bioconductor/bioconductor:RELEASE_3_23
+mkdir -p work ctx
+cat > work/items.json <<'EOF'
+{"items": [{"key": "DESeq2", "spec": {"schema": 1,
+  "packages": [{"name": "DESeq2", "deps": true, "suggests": true}]}}]}
+EOF
+docker run --rm -v "$PWD/builder:/builder:ro" -v "$PWD/work:/work" "$base" \
+  Rscript /builder/resolve.R --in=/work/items.json --out=/work/locks.json
+
+cp builder/install.R ctx/
+jq '.items[0].spec' work/items.json > ctx/spec.json
+jq -r '"package\tversion", (.items.DESeq2.lock[] | "\(.package)\t\(.version)")' \
+  work/locks.json > ctx/lock.tsv
+docker build -f builder/Dockerfile --build-arg BASE_IMAGE="$base" -t deseq2:release ctx
+```
+
+`--build-arg STRICT=0` keeps the image when packages are missing or fail to
+load.
+
+## Repository layout
+
+| Path | Contents |
+|---|---|
+| `builder/` | `Dockerfile`, `install.R`, `resolve.R` and `action.yml`, the composite action that builds one batch |
+| `scripts/plan.py` | Build planner |
+| `scripts/build_batch.py` | Resolves, builds and pushes the images of one batch |
+| `scripts/alias.py` | Copies a combination's images to an approved custom name |
+| `scripts/combos.py` | Validates the combos repository and computes combo ids |
+| `scripts/record_failures.py` | Updates `failures.json` from the results of a run |
+| `scripts/index.R` | Package index read by the site |
+| `scripts/bpc/` | Python modules shared by the scripts |
+| `config/project.json` | Owner, image names, tags, bases, targets and limits |
+| `site/` | Cloudflare Worker and web interface of biocpkgcontainers.org |
+| `tests/python/`, `tests/r/` | Python and R tests |
+| `tests/vectors/combo-id.json` | Combo id test vectors shared by the Python and site tests |
+| `.github/workflows/` | Workflows listed above |
+
+The site serves `/` (package images), `/request` (combination requests) and
+`/c/<id>` (combination status), and its API under `/api/`.
+
+## Tests
+
+| Suite | Command |
+|---|---|
+| Python | `python3 -m unittest discover -s tests/python -t .` |
+| R | `Rscript tests/r/run.R` (needs jsonlite) |
+| Site | `cd site && npm ci && npm run typecheck && npm test` (Node 22.12 or later) |
+
+`test.yml` runs the three suites on pushes to `devel` and on pull requests.
