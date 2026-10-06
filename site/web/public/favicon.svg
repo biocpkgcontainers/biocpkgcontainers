@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <style>
+    .t{fill:#56666c}.l{fill:#3b4a50}.r{fill:#0d1b20}.at{fill:#00855f}.al{fill:#006f50}.ar{fill:#007a5e}
+    @media (prefers-color-scheme: dark){.t{fill:#b3c3c6}.l{fill:#8ea2a8}.r{fill:#e3ecec}.at{fill:#2fd3a4}.al{fill:#5fe0bb}.ar{fill:#3fd9ad}}
+  </style>
+  <path class="t" d="M16 15L28 21L16 27L4 21Z"/><path class="l" d="M4 21L16 27V30L4 24Z"/><path class="r" d="M16 27L28 21V24L16 30Z"/>
+  <path class="t" d="M16 9L28 15L16 21L4 15Z"/><path class="l" d="M4 15L16 21V24L4 18Z"/><path class="r" d="M16 21L28 15V18L16 24Z"/>
+  <path class="at" d="M16 3L28 9L16 15L4 9Z"/><path class="al" d="M4 9L16 15V18L4 12Z"/><path class="ar" d="M16 15L28 9V12L16 18Z"/>
+</svg>

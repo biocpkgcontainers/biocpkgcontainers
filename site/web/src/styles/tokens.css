@@ -1,0 +1,113 @@
+:root {
+  color-scheme: light dark;
+
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans",
+    sans-serif;
+  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-md: 0.9375rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-20: 80px;
+
+  --radius-xs: 5px;
+  --radius-sm: 8px;
+  --radius: 10px;
+  --radius-lg: 12px;
+  --radius-pill: 999px;
+
+  --content: 72rem;
+  --duration: 160ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+
+  --ink: #0d1b20;
+  --ink-2: #3b4a50;
+  --ink-3: #56666c;
+  --paper: #f5f7f7;
+  --surface: #ffffff;
+  --surface-2: #eef2f2;
+  --surface-3: #e2e9ea;
+  --line: #d5dfe0;
+  --line-strong: #b4c3c6;
+  /* Borders of form controls; at least 3:1 against --surface, --paper and --surface-2. */
+  --control-line: #7d8c91;
+
+  --accent: #00855f;
+  --accent-hover: #006f50;
+  --accent-ink: #007a5e;
+  --accent-soft: #e3f3ed;
+  --accent-line: #a6dccb;
+  --on-accent: #ffffff;
+
+  --highlight-ink: #9a5b00;
+  --highlight-soft: #fdf3e1;
+  --highlight-line: #edcf96;
+
+  --danger-ink: #b42318;
+  --danger-soft: #fdecea;
+  --danger-line: #f1b4ac;
+
+  --panel: #0f2127;
+  --panel-line: #24393f;
+  --panel-ink: #e3ecec;
+  --panel-muted: #9bb0b5;
+  --panel-accent: #3fd9ad;
+  --panel-highlight: #f0b44c;
+
+  --switch-thumb: #56666c;
+  --focus: #00855f;
+  --shadow-1: 0 1px 2px rgb(13 27 32 / 0.05);
+  --shadow-2: 0 1px 2px rgb(13 27 32 / 0.05), 0 12px 32px -12px rgb(13 27 32 / 0.18);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ink: #e3ecec;
+    --ink-2: #b3c3c6;
+    --ink-3: #8ea2a8;
+    --paper: #0a1417;
+    --surface: #101c20;
+    --surface-2: #15252a;
+    --surface-3: #1d3036;
+    --line: #22373d;
+    --line-strong: #345057;
+    --control-line: #617d84;
+
+    --accent: #2fd3a4;
+    --accent-hover: #5fe0bb;
+    --accent-ink: #3fd9ad;
+    --accent-soft: #10302a;
+    --accent-line: #1f5c4b;
+    --on-accent: #052a20;
+
+    --highlight-ink: #f0b44c;
+    --highlight-soft: #2b2112;
+    --highlight-line: #5c4317;
+
+    --danger-ink: #ff9083;
+    --danger-soft: #2f1715;
+    --danger-line: #6b2a24;
+
+    --panel: #071114;
+    --panel-line: #1d3036;
+
+    --switch-thumb: #8ea2a8;
+    --focus: #5fe0bb;
+    --shadow-1: 0 1px 2px rgb(0 0 0 / 0.3);
+    --shadow-2: 0 1px 2px rgb(0 0 0 / 0.3), 0 16px 40px -16px rgb(0 0 0 / 0.6);
+  }
+}
