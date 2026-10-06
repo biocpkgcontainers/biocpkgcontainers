@@ -1,4 +1,0 @@
-ACME
-Biobase
-BiocGenerics
-generics

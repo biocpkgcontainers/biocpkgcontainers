@@ -1,3 +1,0 @@
-DTA
-LSD
-scatterplot3d

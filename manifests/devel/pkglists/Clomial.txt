@@ -1,3 +1,0 @@
-Clomial
-matrixStats
-permute

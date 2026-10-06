@@ -1,0 +1,94 @@
+name: Publish alias
+
+on:
+  workflow_dispatch:
+    inputs:
+      alias:
+        description: Approved alias
+        type: string
+        required: true
+      id:
+        description: Combo id the alias points to
+        type: string
+        required: true
+
+run-name: alias ${{ inputs.alias }} ${{ inputs.id }}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: alias-${{ inputs.id }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Validate inputs
+        id: inputs
+        env:
+          ALIAS: ${{ inputs.alias }}
+          ID: ${{ inputs.id }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          if ! [[ "$ALIAS" =~ ^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$ ]] || [[ "$ALIAS" == *--* ]]; then
+            echo "::error::invalid alias"
+            exit 1
+          fi
+          if ! [[ "$ID" =~ ^[0-9a-f]{16}$ ]]; then
+            echo "::error::invalid combo id"
+            exit 1
+          fi
+          echo "owner=${OWNER,,}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Locate the combos repository
+        id: combos_repo
+        env:
+          OWNER: ${{ steps.inputs.outputs.owner }}
+        run: |
+          name=$(jq -r .github.combos_repo config/project.json)
+          if ! [[ "$name" =~ ^[A-Za-z0-9._-]+$ ]]; then
+            echo "::error::invalid github.combos_repo in config/project.json"
+            exit 1
+          fi
+          echo "repository=$OWNER/$name" >> "$GITHUB_OUTPUT"
+
+      - name: Check out the combos repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ steps.combos_repo.outputs.repository }}
+          path: combos
+          persist-credentials: false
+
+      - name: Reclaim disk space
+        run: |
+          before=$(df -BG --output=avail / | tail -1 | tr -dc '0-9')
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
+                      /usr/share/swift /usr/local/share/powershell /opt/hostedtoolcache/CodeQL \
+                      2>/dev/null || true
+          docker image prune --all --force >/dev/null 2>&1 || true
+          after=$(df -BG --output=avail / | tail -1 | tr -dc '0-9')
+          echo "free disk: ${before}G -> ${after}G"
+
+      - uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Copy images
+        env:
+          ALIAS: ${{ inputs.alias }}
+          ID: ${{ inputs.id }}
+          OWNER: ${{ steps.inputs.outputs.owner }}
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 scripts/alias.py --alias "$ALIAS" --id "$ID" --owner "$OWNER" --combos-dir combos

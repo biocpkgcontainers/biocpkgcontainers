@@ -1,2 +1,0 @@
-diffGeneAnalysis
-minpack.lm

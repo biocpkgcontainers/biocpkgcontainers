@@ -1,4 +1,0 @@
-limma
-marray
-RBM
-statmod

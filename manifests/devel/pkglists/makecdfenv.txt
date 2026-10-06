@@ -1,8 +1,0 @@
-affy
-affyio
-Biobase
-BiocGenerics
-BiocManager
-generics
-makecdfenv
-preprocessCore

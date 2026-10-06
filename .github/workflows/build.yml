@@ -1,0 +1,353 @@
+name: Build images
+
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: Images to consider
+        type: choice
+        options: [all, packages, combos]
+        default: all
+      ids:
+        description: JSON list of package names or combo ids; [] for every image in scope
+        type: string
+        default: "[]"
+      branches:
+        description: Comma-separated branches
+        type: string
+        default: release,devel
+      variants:
+        description: Comma-separated variants
+        type: string
+        default: bioconductor,bioc2u
+      force:
+        description: Rebuild images that are up to date
+        type: boolean
+        default: false
+      max_jobs:
+        description: Maximum number of build jobs; further batches wait for a later run
+        type: string
+        default: "250"
+      max_parallel:
+        description: Maximum number of concurrent build jobs
+        type: string
+        default: "16"
+      dry_run:
+        description: Plan without building
+        type: boolean
+        default: false
+
+run-name: build ${{ inputs.scope || 'sweep' }} ${{ inputs.ids || '' }}
+
+permissions:
+  contents: read
+
+# Runs dispatched by the request site share one queue. A queued run replaces the one
+# waiting before it, so each of them plans every combination that has no image yet.
+concurrency:
+  group: >-
+    ${{ github.event_name == 'schedule' && 'build-sweep'
+    || inputs.scope == 'combos' && endsWith(github.triggering_actor, '[bot]') && 'build-requests'
+    || format('build-{0}', github.run_id) }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      count: ${{ steps.plan.outputs.count }}
+      max_parallel: ${{ steps.settings.outputs.max_parallel }}
+      force: ${{ steps.settings.outputs.force }}
+      state_branch: ${{ steps.settings.outputs.state_branch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Read settings
+        id: settings
+        env:
+          REQUEST: ${{ github.event_name == 'workflow_dispatch' && inputs.scope == 'combos' && endsWith(github.triggering_actor, '[bot]') }}
+          MAX_PARALLEL: ${{ inputs.max_parallel }}
+          MAX_JOBS: ${{ inputs.max_jobs }}
+          FORCE: ${{ inputs.force && 'true' || 'false' }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          if [[ "$REQUEST" == "true" ]]; then
+            MAX_PARALLEL=$(jq -r .batching.request_max_parallel config/project.json)
+            MAX_JOBS=$(jq -r .batching.request_max_jobs config/project.json)
+            FORCE=false
+          elif [[ -z "$MAX_PARALLEL" ]]; then
+            MAX_PARALLEL=$(jq -r .batching.max_parallel config/project.json)
+          fi
+          if ! [[ "$MAX_PARALLEL" =~ ^[1-9][0-9]{0,2}$ ]] || (( MAX_PARALLEL > 256 )); then
+            echo "::error::max_parallel must be an integer from 1 to 256"
+            exit 1
+          fi
+          combos_repo=$(jq -r .github.combos_repo config/project.json)
+          state_branch=$(jq -r .github.state_branch config/project.json)
+          if ! [[ "$combos_repo" =~ ^[A-Za-z0-9._-]+$ && "$state_branch" =~ ^[A-Za-z0-9._-]+$ ]]; then
+            echo "::error::invalid github.combos_repo or github.state_branch in config/project.json"
+            exit 1
+          fi
+          {
+            echo "request=$REQUEST"
+            echo "max_parallel=$MAX_PARALLEL"
+            echo "max_jobs=$MAX_JOBS"
+            echo "force=$FORCE"
+            echo "owner=${OWNER,,}"
+            echo "combos_repository=${OWNER,,}/$combos_repo"
+            echo "state_branch=$state_branch"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Check out the combos repository
+        id: combos
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ steps.settings.outputs.combos_repository }}
+          path: combos
+          persist-credentials: false
+
+      - name: Continue without combos
+        if: steps.combos.outcome == 'failure'
+        run: |
+          echo "::warning::the combos repository is not readable; planning without combos"
+          rm -rf combos
+          mkdir combos
+
+      - name: Check out the build state
+        id: state
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.settings.outputs.state_branch }}
+          path: state
+          persist-credentials: false
+
+      - name: Continue without build state
+        if: steps.state.outcome == 'failure'
+        run: |
+          echo "::notice::no build state yet; every image is planned as if it never failed"
+          rm -rf state
+
+      - name: Plan
+        id: plan
+        env:
+          REQUEST: ${{ steps.settings.outputs.request }}
+          SCOPE: ${{ inputs.scope || 'all' }}
+          IDS: ${{ inputs.ids || '[]' }}
+          BRANCHES: ${{ inputs.branches || 'release,devel' }}
+          VARIANTS: ${{ inputs.variants || 'bioconductor,bioc2u' }}
+          FORCE: ${{ steps.settings.outputs.force }}
+          MAX_JOBS: ${{ steps.settings.outputs.max_jobs }}
+          OWNER: ${{ steps.settings.outputs.owner }}
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          args=(--owner "$OWNER" --combos-dir combos --failures state/failures.json --out plan --prune-bases)
+          if [[ "$REQUEST" == "true" ]]; then
+            args+=(--scope combos --only-missing)
+          else
+            args+=(--scope "$SCOPE" --ids "$IDS" --branches "$BRANCHES" --variants "$VARIANTS")
+          fi
+          if [[ "$FORCE" == "true" ]]; then
+            args+=(--force)
+          fi
+          if [[ -n "$MAX_JOBS" ]]; then
+            args+=(--max-jobs "$MAX_JOBS")
+          fi
+          python3 scripts/plan.py "${args[@]}"
+          cat plan/summary.md >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "matrix=$(jq -c '{include: .matrix}' plan/plan.json)"
+            echo "count=$(jq '.matrix | length' plan/plan.json)"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Upload the plan
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: plan
+          path: plan/
+          if-no-files-found: error
+          retention-days: 14
+          overwrite: true
+
+  build:
+    name: build ${{ matrix.target }} ${{ matrix.batch }}
+    needs: plan
+    if: needs.plan.outputs.count != '0' && !inputs.dry_run
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ fromJSON(needs.plan.outputs.max_parallel) }}
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download the plan
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: plan
+          path: plan
+
+      - name: Build and push
+        # Ends before the job does, so that the results of finished images are uploaded.
+        timeout-minutes: 330
+        uses: ./builder
+        with:
+          batch-file: plan/batches/${{ matrix.batch }}.json
+          registry-token: ${{ secrets.GITHUB_TOKEN }}
+          force: ${{ needs.plan.outputs.force }}
+          results-file: results-${{ matrix.batch }}.json
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: results-${{ matrix.batch }}
+          path: results-${{ matrix.batch }}.json
+          if-no-files-found: warn
+          retention-days: 14
+          overwrite: true
+
+  report:
+    needs: [plan, build]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download the plan
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: plan
+          path: plan
+
+      - name: Download results
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          pattern: results-*
+          path: results
+          merge-multiple: true
+
+      - name: Record failures
+        if: needs.build.result == 'success' || needs.build.result == 'failure'
+        env:
+          STATE_BRANCH: ${{ needs.plan.outputs.state_branch }}
+          GIT_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          url="https://github.com/$GITHUB_REPOSITORY.git"
+          ref="refs/heads/$STATE_BRANCH"
+          state="$RUNNER_TEMP/state"
+          remote() {
+            # The helper reads the token from the environment so that it never appears in arguments.
+            git -c credential.helper= \
+                -c credential.helper='!f() { echo username=x-access-token; echo "password=$GIT_TOKEN"; }; f' "$@"
+          }
+          # The push succeeds only if the branch still points where it was read, so
+          # concurrent runs retry on top of each other's records.
+          for attempt in 1 2 3 4 5; do
+            rm -rf "$state"
+            git init -q "$state"
+            old=""
+            if remote -C "$state" fetch -q --depth=1 "$url" "$ref"; then
+              old=$(git -C "$state" rev-parse FETCH_HEAD)
+              git -C "$state" show FETCH_HEAD:failures.json > "$state/failures.json" || rm -f "$state/failures.json"
+            fi
+            python3 scripts/record_failures.py --state "$state/failures.json" --plan plan --results results
+            git -C "$state" add failures.json
+            if [[ -n "$old" ]] && git -C "$state" diff --cached --quiet FETCH_HEAD; then
+              exit 0
+            fi
+            git -C "$state" -c user.name="github-actions[bot]" \
+                -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+                commit -q -m "Record build failures"
+            if remote -C "$state" push -q --force-with-lease="$ref:$old" "$url" "HEAD:$ref"; then
+              exit 0
+            fi
+            sleep $((attempt * 10))
+          done
+          echo "::warning::could not save the build failures to $STATE_BRANCH"
+
+      - name: Summarise
+        env:
+          BUILD_RESULT: ${{ needs.build.result }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import sys
+          from collections import Counter
+          from pathlib import Path
+
+          STATUSES = ("built", "copied", "skipped", "deferred", "failed", "unresolved")
+
+          def cell(text):
+              return str(text or "").replace("|", "\\|").replace("\n", " ")[:300]
+
+          plan = json.loads(Path("plan/plan.json").read_text())
+          target_of = {str(m["batch"]): m["target"] for m in plan["matrix"]}
+          planned = Counter()
+          for entry in plan["matrix"]:
+              planned[entry["target"]] += entry["count"]
+          counts = {t: Counter() for t in planned}
+          failures = []
+          for path in sorted(Path("results").glob("results-*.json")):
+              target = target_of.get(path.stem.removeprefix("results-"), "unknown")
+              try:
+                  rows = json.loads(path.read_text())
+              except (OSError, ValueError) as exc:
+                  print(f"::warning::cannot read {path.name}: {exc}")
+                  continue
+              for row in rows:
+                  status = row.get("status")
+                  counts.setdefault(target, Counter())[status] += 1
+                  if status in ("failed", "unresolved"):
+                      failures.append((target, row.get("key"), status, row.get("error")))
+
+          lines = []
+          if os.environ["BUILD_RESULT"] != "skipped":
+              lines += ["## Build results", "",
+                        "| target | planned | " + " | ".join(STATUSES) + " | no result |",
+                        "| --- | ---: | " + " | ".join("---:" for _ in STATUSES) + " | ---: |"]
+              for target in sorted(counts):
+                  c = counts[target]
+                  missing = max(planned[target] - sum(c.values()), 0)
+                  lines.append(f"| {target} | {planned[target]} | "
+                               + " | ".join(str(c[s]) for s in STATUSES) + f" | {missing} |")
+          if failures:
+              lines += ["", "### Failures", "", "| target | item | status | error |",
+                        "| --- | --- | --- | --- |"]
+              lines += [f"| {t} | {cell(k)} | {s} | {cell(e)} |" for t, k, s, e in failures[:200]]
+              if len(failures) > 200:
+                  lines.append(f"\n{len(failures) - 200} more failures in the results artifacts.")
+          failed_targets = [t for t in plan["summary"]["targets"] if t["status"] == "failed"]
+          if failed_targets:
+              lines += ["", "### Targets that could not be planned", ""]
+              lines += [f"- {t['target']}: {cell(t['reason'])}" for t in failed_targets]
+          if lines:
+              with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as fh:
+                  fh.write("\n".join(lines) + "\n")
+          for t in failed_targets:
+              reason = str(t["reason"]).replace("\n", " ")
+              print(f"::error::{t['target']} could not be planned: {reason}")
+          sys.exit(1 if failed_targets else 0)
+          PY

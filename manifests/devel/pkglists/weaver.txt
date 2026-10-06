@@ -1,3 +1,0 @@
-codetools
-digest
-weaver

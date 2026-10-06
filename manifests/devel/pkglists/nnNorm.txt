@@ -1,5 +1,0 @@
-limma
-marray
-nnet
-nnNorm
-statmod

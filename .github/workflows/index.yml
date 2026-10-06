@@ -1,0 +1,88 @@
+name: Package index
+
+on:
+  schedule:
+    - cron: "41 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: index
+  cancel-in-progress: false
+
+jobs:
+  index:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Resolve base images
+        id: bases
+        run: |
+          PYTHONPATH=scripts python3 - <<'PY'
+          import os
+          import re
+
+          from bpc import bioc, config, naming, registry
+
+          cfg = config.load()
+          reg = registry.Registry()
+          branch = cfg["github"]["data_branch"]
+          if not re.fullmatch(r"[A-Za-z0-9._-]+", branch):
+              raise SystemExit("invalid github.data_branch in config/project.json")
+          lines = [f"data_branch={branch}"]
+          for name, info in bioc.versions().items():
+              tagged = bioc.base_ref(cfg, "bioconductor", info)
+              digest = reg.index_digest(tagged)
+              if digest is None:
+                  raise SystemExit(f"{tagged} does not exist")
+              bioc2u = reg.index_digest(bioc.base_ref(cfg, "bioc2u", info)) is not None
+              lines.append(f"{name}_base={naming.pinned(tagged, digest)}")
+              lines.append(f"{name}_bioc2u={'true' if bioc2u else 'false'}")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              fh.write("\n".join(lines) + "\n")
+          PY
+
+      - name: Build the index
+        env:
+          RELEASE_BASE: ${{ steps.bases.outputs.release_base }}
+          RELEASE_BIOC2U: ${{ steps.bases.outputs.release_bioc2u }}
+          DEVEL_BASE: ${{ steps.bases.outputs.devel_base }}
+          DEVEL_BIOC2U: ${{ steps.bases.outputs.devel_bioc2u }}
+        run: |
+          data="$RUNNER_TEMP/data"
+          mkdir -p "$data"
+          build_index() {
+            docker run --rm \
+              -v "$PWD/scripts:/scripts:ro" -v "$data:/out" "$2" \
+              bash -c 'Rscript -e "if (!requireNamespace(\"jsonlite\", quietly = TRUE)) install.packages(\"jsonlite\")" &&
+                       exec Rscript /scripts/index.R "$@"' index \
+              --branch="$1" --bioc2u="$3" --out=/out
+            docker image rm "$2" > /dev/null
+          }
+          build_index release "$RELEASE_BASE" "$RELEASE_BIOC2U"
+          build_index devel "$DEVEL_BASE" "$DEVEL_BIOC2U"
+          ls -l "$data"
+
+      - name: Publish the data branch
+        env:
+          DATA_BRANCH: ${{ steps.bases.outputs.data_branch }}
+          GIT_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd "$RUNNER_TEMP/data"
+          git init -q -b "$DATA_BRANCH"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Update package index"
+          # The helper reads the token from the environment so that it never appears in arguments.
+          git -c credential.helper= \
+              -c credential.helper='!f() { echo username=x-access-token; echo "password=$GIT_TOKEN"; }; f' \
+              push --force "https://github.com/$GITHUB_REPOSITORY.git" "HEAD:refs/heads/$DATA_BRANCH"

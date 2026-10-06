@@ -1,8 +1,14 @@
 version: 2
 updates:
   - package-ecosystem: github-actions
-    directory: /
+    directories: ["/", "/builder"]
     schedule:
       interval: monthly
-    commit-message:
-      prefix: "Bump"
+  - package-ecosystem: npm
+    directory: /site
+    schedule:
+      interval: monthly
+    groups:
+      site:
+        patterns: ["*"]
+        update-types: [minor, patch]

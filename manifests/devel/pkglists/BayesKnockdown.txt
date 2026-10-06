@@ -1,4 +1,0 @@
-BayesKnockdown
-Biobase
-BiocGenerics
-generics

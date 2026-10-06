@@ -1,6 +1,0 @@
-BiocGenerics
-generics
-graph
-hyperdraw
-hypergraph
-Rgraphviz
