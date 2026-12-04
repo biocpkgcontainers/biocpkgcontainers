@@ -35,10 +35,11 @@ COMBO_SPEC = spec.normalize({"schema": 1, "packages": [
     {"name": "DESeq2", "deps": True, "suggests": False}]})
 COMBO_ID = spec.combo_id(COMBO_SPEC)
 TODAY = datetime.date(2026, 10, 6)
+BUILDER_SOURCE = "https://github.com/acme/biocpkgcontainers"
 
 
-def fake_fingerprint(builder_hash, base_digest, spec_, lock_rows):
-    payload = json.dumps([builder_hash, base_digest, spec.canonical(spec_), lock_rows], sort_keys=True)
+def fake_fingerprint(builder_hash, base_digest, spec_, lock_rows, source):
+    payload = json.dumps([builder_hash, base_digest, source, spec.canonical(spec_), lock_rows], sort_keys=True)
     return hashlib.sha256(payload.encode()).hexdigest()
 
 
@@ -174,8 +175,8 @@ class PlanTestCase(unittest.TestCase):
     def planned(self):
         return {(b["target"], i["key"]): i for b in self.batches() for i in b["items"]}
 
-    def expected_fingerprint(self, base, spec_, names):
-        return fake_fingerprint(BUILDER_HASH, DIGESTS[base], spec_, lock_for(names))
+    def expected_fingerprint(self, base, spec_, names, source=BUILDER_SOURCE):
+        return fake_fingerprint(BUILDER_HASH, DIGESTS[base], spec_, lock_for(names), source)
 
     def statuses(self, target="release/bioconductor"):
         return {k: v["status"] for k, v in self.read("resolution.json")[target]["items"].items()}
@@ -232,7 +233,7 @@ class EndToEndTest(PlanTestCase):
         self.assertEqual(batch["bioc_version"], "3.23")
         self.assertEqual(batch["variant"], "bioc2u")
         self.assertEqual(batch["base"], f"ghcr.io/bioconductor/bioc2u-user@{DIGESTS[BIOC2U_BASE]}")
-        self.assertEqual(batch["source_repo"], "https://github.com/acme/biocpkgcontainers")
+        self.assertNotIn("source_repo", batch)
         item = next(i for i in batch["items"] if i["key"] == "package:DESeq2")
         self.assertEqual(item["kind"], "package")
         self.assertEqual(item["id"], "DESeq2")
@@ -241,7 +242,28 @@ class EndToEndTest(PlanTestCase):
         self.assertEqual(item["spec"], spec.package_spec("DESeq2"))
         self.assertEqual(item["planned_fingerprint"],
                          self.expected_fingerprint(BIOC2U_BASE, spec.package_spec("DESeq2"), ["DESeq2"]))
-        self.assertEqual(set(item), {"key", "kind", "id", "refs", "spec", "planned_fingerprint"})
+        self.assertEqual(item["source"], BUILDER_SOURCE)
+        self.assertEqual(set(item), {"key", "kind", "id", "refs", "source", "spec", "planned_fingerprint"})
+
+    def test_package_images_link_to_their_repository(self):
+        repos = self.tmp / "repos.txt"
+        repos.write_text("biocpkgcontainers\ndeseq2\ncombos\n.github\n")
+        self.out = self.tmp / "linked"
+        self.assertEqual(self.run_plan("--package-repos", str(repos)), 0, self.stderr)
+        planned = self.planned()
+        deseq2 = planned[("release/bioc2u", "package:DESeq2")]
+        self.assertEqual(deseq2["source"], "https://github.com/acme/deseq2")
+        self.assertEqual(deseq2["planned_fingerprint"],
+                         self.expected_fingerprint(BIOC2U_BASE, spec.package_spec("DESeq2"), ["DESeq2"],
+                                                   "https://github.com/acme/deseq2"))
+        self.assertEqual(planned[("release/bioc2u", "package:limma")]["source"], BUILDER_SOURCE)
+        self.assertEqual(planned[("release/bioconductor", f"combo:{COMBO_ID}")]["source"], BUILDER_SOURCE)
+
+    def test_unreadable_package_repos_link_to_the_builder(self):
+        self.out = self.tmp / "unlinked"
+        self.assertEqual(self.run_plan("--package-repos", str(self.tmp / "missing.txt")), 0, self.stderr)
+        self.assertIn("ignoring the package repositories", self.stderr)
+        self.assertEqual({i["source"] for i in self.planned().values()}, {BUILDER_SOURCE})
 
     def test_combo_refs_include_aliases(self):
         item = self.planned()[("release/bioconductor", f"combo:{COMBO_ID}")]

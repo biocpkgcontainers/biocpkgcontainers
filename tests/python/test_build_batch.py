@@ -32,18 +32,19 @@ LOCK = [
     {"package": "BiocGenerics", "version": "0.56.0", "repo": "BioCcontainers", "needs_compilation": False},
     {"package": "DESeq2", "version": "1.50.0", "repo": "BioCsoft", "needs_compilation": True},
 ]
+PACKAGE_SOURCE = "https://github.com/acme/DESeq2"
+BUILDER_SOURCE = "https://github.com/acme/biocpkgcontainers"
 
 
 def make_batch():
     return {
         "target": "release/bioconductor", "branch": "release", "bioc_branch": "RELEASE_3_23",
         "bioc_version": "3.23", "variant": "bioconductor", "base": BASE,
-        "source_repo": "https://github.com/acme/biocpkgcontainers",
         "items": [
             {"key": "package:DESeq2", "kind": "package", "id": "DESeq2", "refs": list(PACKAGE_REFS),
-             "spec": spec.package_spec("DESeq2"), "planned_fingerprint": "e" * 64},
+             "source": PACKAGE_SOURCE, "spec": spec.package_spec("DESeq2"), "planned_fingerprint": "e" * 64},
             {"key": f"combo:{COMBO_ID}", "kind": "combo", "id": COMBO_ID, "refs": list(COMBO_REFS),
-             "spec": COMBO_SPEC, "planned_fingerprint": "e" * 64},
+             "source": BUILDER_SOURCE, "spec": COMBO_SPEC, "planned_fingerprint": "e" * 64},
         ],
     }
 
@@ -57,8 +58,8 @@ def locks(**overrides):
     return {"r_version": "4.6.1", "bioc_version": "3.23", "repos": {}, "items": items}
 
 
-def expected_fingerprint(item_spec, rows):
-    return fingerprint.fingerprint(fingerprint.builder_hash(BUILDER), DIGEST, item_spec, rows)
+def expected_fingerprint(item_spec, rows, source=PACKAGE_SOURCE):
+    return fingerprint.fingerprint(fingerprint.builder_hash(BUILDER), DIGEST, item_spec, rows, source)
 
 
 class FakeDocker:
@@ -205,7 +206,7 @@ class BuildBatchTest(unittest.TestCase):
         self.assertEqual([call[i + 1] for i, a in enumerate(call) if a == "--tag"], PACKAGE_REFS)
         self.assertEqual(docker.build_args(PACKAGE_REFS[0]), {
             "BASE_IMAGE": BASE,
-            "BPC_SOURCE": "https://github.com/acme/biocpkgcontainers",
+            "BPC_SOURCE": PACKAGE_SOURCE,
             "BPC_DESCRIPTION": "DESeq2 with its dependencies and suggested packages "
                                "(Bioconductor 3.23, bioconductor base)",
             "BPC_FINGERPRINT": expected_fingerprint(spec.package_spec("DESeq2"), LOCK),
@@ -250,7 +251,7 @@ class BuildBatchTest(unittest.TestCase):
         self.assertEqual(len(docker.commands("build")), 1)
 
     def test_alias_repository_without_the_image_gets_a_copy(self):
-        combo = expected_fingerprint(COMBO_SPEC, LOCK[1:])
+        combo = expected_fingerprint(COMBO_SPEC, LOCK[1:], BUILDER_SOURCE)
         registry = FakeRegistry({COMBO_REFS[0]: {fingerprint.LABEL: combo},
                                  COMBO_REFS[2]: {fingerprint.LABEL: "0" * 64}})
         docker = FakeDocker(locks())
@@ -267,7 +268,7 @@ class BuildBatchTest(unittest.TestCase):
         self.assertIn("ghcr.io/acme/biocpkg-combo-my-combo", registry.probed)
 
     def test_published_alias_is_up_to_date(self):
-        combo = expected_fingerprint(COMBO_SPEC, LOCK[1:])
+        combo = expected_fingerprint(COMBO_SPEC, LOCK[1:], BUILDER_SOURCE)
         registry = FakeRegistry({COMBO_REFS[0]: {fingerprint.LABEL: combo},
                                  COMBO_REFS[2]: {fingerprint.LABEL: combo}})
         docker = FakeDocker(locks())
@@ -481,7 +482,8 @@ class BatchValidationTest(unittest.TestCase):
             lambda b: b.update(branch="devel"),
             lambda b: b.update(bioc_branch="RELEASE_3_23; rm -rf /"),
             lambda b: b.update(bioc_version="3.x"),
-            lambda b: b.update(source_repo="https://example.com/acme/x"),
+            lambda b: b["items"][0].update(source="https://example.com/acme/x"),
+            lambda b: b["items"][0].pop("source"),
             lambda b: b.update(base="ghcr.io/bioconductor/bioconductor:RELEASE_3_23"),
             lambda b: b.update(base="docker.io/library/r-base@" + DIGEST),
             lambda b: b.update(items=[]),

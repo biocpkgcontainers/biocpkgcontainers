@@ -12,6 +12,7 @@ from bpc import fingerprint, spec  # noqa: E402
 SPEC = {"schema": 1, "packages": [{"name": "limma", "deps": True, "suggests": False},
                                   {"name": "DESeq2", "deps": True, "suggests": False}]}
 DIGEST = "sha256:" + "a" * 64
+SOURCE = "https://github.com/acme/DESeq2"
 ROWS = [
     {"package": "BiocGenerics", "version": "0.56.0", "repo": "BioCsoft", "needs_compilation": False},
     {"package": "DESeq2", "version": "1.50.0", "repo": "BioCsoft", "needs_compilation": True},
@@ -53,17 +54,17 @@ class BuilderHashTest(unittest.TestCase):
 
 class FingerprintTest(unittest.TestCase):
     def expected(self, rows):
-        lines = ["builder " + "b" * 64, "base " + DIGEST, "spec " + spec.canonical(SPEC)]
+        lines = ["builder " + "b" * 64, "base " + DIGEST, "source " + SOURCE, "spec " + spec.canonical(SPEC)]
         lines += [f"{r['package']} {r['version']}" + (f" apt={r['apt']}" if r.get("apt") else "")
                   for r in rows]
         return hashlib.sha256("\n".join(lines).encode()).hexdigest()
 
     def test_matches_formula(self):
-        self.assertEqual(fingerprint.fingerprint("b" * 64, DIGEST, SPEC, ROWS), self.expected(ROWS))
+        self.assertEqual(fingerprint.fingerprint("b" * 64, DIGEST, SPEC, ROWS, SOURCE), self.expected(ROWS))
 
     def test_known_value(self):
-        value = fingerprint.fingerprint("b" * 64, DIGEST, SPEC, ROWS[:1])
-        text = ("builder " + "b" * 64 + "\nbase " + DIGEST + "\nspec "
+        value = fingerprint.fingerprint("b" * 64, DIGEST, SPEC, ROWS[:1], SOURCE)
+        text = ("builder " + "b" * 64 + "\nbase " + DIGEST + "\nsource " + SOURCE + "\nspec "
                 '{"packages":[{"deps":true,"name":"DESeq2","suggests":false},'
                 '{"deps":true,"name":"limma","suggests":false}],"schema":1}'
                 "\nBiocGenerics 0.56.0")
@@ -71,34 +72,35 @@ class FingerprintTest(unittest.TestCase):
 
     def test_apt_versions_are_included(self):
         rows = [dict(ROWS[0], apt="0.56.0-1.ca2404.1")]
-        self.assertEqual(fingerprint.fingerprint("b" * 64, DIGEST, SPEC, rows), self.expected(rows))
-        self.assertNotEqual(fingerprint.fingerprint("b" * 64, DIGEST, SPEC, rows),
-                            fingerprint.fingerprint("b" * 64, DIGEST, SPEC, ROWS[:1]))
+        self.assertEqual(fingerprint.fingerprint("b" * 64, DIGEST, SPEC, rows, SOURCE), self.expected(rows))
+        self.assertNotEqual(fingerprint.fingerprint("b" * 64, DIGEST, SPEC, rows, SOURCE),
+                            fingerprint.fingerprint("b" * 64, DIGEST, SPEC, ROWS[:1], SOURCE))
 
     def test_empty_apt_version_is_ignored(self):
         rows = [dict(ROWS[0], apt="")]
-        self.assertEqual(fingerprint.fingerprint("b" * 64, DIGEST, SPEC, rows),
-                         fingerprint.fingerprint("b" * 64, DIGEST, SPEC, ROWS[:1]))
+        self.assertEqual(fingerprint.fingerprint("b" * 64, DIGEST, SPEC, rows, SOURCE),
+                         fingerprint.fingerprint("b" * 64, DIGEST, SPEC, ROWS[:1], SOURCE))
 
     def test_spec_order_does_not_matter(self):
         reordered = {"schema": 1, "packages": list(reversed(SPEC["packages"]))}
-        self.assertEqual(fingerprint.fingerprint("b" * 64, DIGEST, SPEC, ROWS),
-                         fingerprint.fingerprint("b" * 64, DIGEST, reordered, ROWS))
+        self.assertEqual(fingerprint.fingerprint("b" * 64, DIGEST, SPEC, ROWS, SOURCE),
+                         fingerprint.fingerprint("b" * 64, DIGEST, reordered, ROWS, SOURCE))
 
     def test_every_input_changes_the_fingerprint(self):
-        reference = fingerprint.fingerprint("b" * 64, DIGEST, SPEC, ROWS)
+        reference = fingerprint.fingerprint("b" * 64, DIGEST, SPEC, ROWS, SOURCE)
         variants = [
-            fingerprint.fingerprint("c" * 64, DIGEST, SPEC, ROWS),
-            fingerprint.fingerprint("b" * 64, "sha256:" + "f" * 64, SPEC, ROWS),
-            fingerprint.fingerprint("b" * 64, DIGEST, spec.package_spec("limma"), ROWS),
-            fingerprint.fingerprint("b" * 64, DIGEST, SPEC, [dict(ROWS[0], version="0.56.1")] + ROWS[1:]),
-            fingerprint.fingerprint("b" * 64, DIGEST, SPEC, ROWS[:2]),
+            fingerprint.fingerprint("c" * 64, DIGEST, SPEC, ROWS, SOURCE),
+            fingerprint.fingerprint("b" * 64, "sha256:" + "f" * 64, SPEC, ROWS, SOURCE),
+            fingerprint.fingerprint("b" * 64, DIGEST, spec.package_spec("limma"), ROWS, SOURCE),
+            fingerprint.fingerprint("b" * 64, DIGEST, SPEC, [dict(ROWS[0], version="0.56.1")] + ROWS[1:], SOURCE),
+            fingerprint.fingerprint("b" * 64, DIGEST, SPEC, ROWS[:2], SOURCE),
+            fingerprint.fingerprint("b" * 64, DIGEST, SPEC, ROWS, "https://github.com/acme/biocpkgcontainers"),
         ]
         self.assertEqual(len(set(variants + [reference])), len(variants) + 1)
 
     def test_invalid_spec_raises(self):
         with self.assertRaises(spec.SpecError):
-            fingerprint.fingerprint("b" * 64, DIGEST, {"schema": 1, "packages": []}, ROWS)
+            fingerprint.fingerprint("b" * 64, DIGEST, {"schema": 1, "packages": []}, ROWS, SOURCE)
 
 
 class WeightTest(unittest.TestCase):

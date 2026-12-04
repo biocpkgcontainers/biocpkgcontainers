@@ -61,7 +61,6 @@ def validate_batch(batch):
         raise BatchError(f"target {target} does not match branch {branch} and variant {variant}")
     _string(batch, "bioc_branch", BIOC_BRANCH_RE)
     _string(batch, "bioc_version", BIOC_VERSION_RE)
-    _string(batch, "source_repo", SOURCE_RE)
     base = batch.get("base")
     try:
         _, reference = parse_ref(base)
@@ -99,6 +98,7 @@ def _validate_item(item, index):
     elif not isinstance(item_id, str) or not specs.ID_RE.fullmatch(item_id) \
             or specs.combo_id(spec) != item_id:
         raise BatchError(f"{where}: id {item_id!r} is not the id of its spec")
+    _string(item, "source", SOURCE_RE, where)
     refs = item.get("refs")
     if not isinstance(refs, list) or not refs or len(set(refs)) != len(refs):
         raise BatchError(f"{where}.refs must be a non-empty list of unique references")
@@ -213,7 +213,7 @@ class BatchBuilder:
             return self._result(item, "unresolved", error=entry.get("error") or "unresolved")
         rows = entry.get("lock") or []
         base_digest = self.batch["base"].split("@", 1)[1]
-        fingerprint = fingerprints.fingerprint(builder_hash, base_digest, item["spec"], rows)
+        fingerprint = fingerprints.fingerprint(builder_hash, base_digest, item["spec"], rows, item["source"])
         if not self.force and self._published_fingerprint(item["refs"][0]) == fingerprint:
             outdated = [ref for ref in naming.checked_refs(item["refs"])[1:]
                         if self._published_fingerprint(ref) != fingerprint]
@@ -297,7 +297,7 @@ class BatchBuilder:
         batch = self.batch
         return {
             "BASE_IMAGE": batch["base"],
-            "BPC_SOURCE": batch["source_repo"],
+            "BPC_SOURCE": item["source"],
             "BPC_DESCRIPTION": describe(batch, item),
             "BPC_FINGERPRINT": fingerprint,
             "BPC_ID": item["id"],

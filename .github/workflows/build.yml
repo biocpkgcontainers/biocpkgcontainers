@@ -150,8 +150,14 @@ jobs:
           MAX_JOBS: ${{ steps.settings.outputs.max_jobs }}
           OWNER: ${{ steps.settings.outputs.owner }}
           REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           args=(--owner "$OWNER" --combos-dir combos --failures state/failures.json --out plan --prune-bases)
+          if gh api --paginate "users/$OWNER/repos?type=owner&per_page=100" --jq '.[].name' > package-repos.txt; then
+            args+=(--package-repos package-repos.txt)
+          else
+            echo "::warning::cannot list the repositories of $OWNER; package images link to this repository"
+          fi
           if [[ "$REQUEST" == "true" ]]; then
             args+=(--scope combos --only-missing)
           else

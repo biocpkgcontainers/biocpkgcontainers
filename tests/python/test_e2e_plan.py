@@ -294,7 +294,7 @@ class PlanToBuildTest(unittest.TestCase):
         out = self.run_plan("plan")
         batch = self.read(out / "batches" / f"{self.batch_number(out, 'release/bioc2u')}.json")
         self.assertEqual(batch["base"], f"ghcr.io/bioconductor/bioc2u-user@sha256:{BIOC2U_DIGEST}")
-        self.assertEqual(batch["source_repo"], "https://github.com/acme/biocpkgcontainers")
+        self.assertEqual({i["source"] for i in batch["items"]}, {"https://github.com/acme/biocpkgcontainers"})
         items = self.target_items(out, "release/bioc2u")
         self.assertEqual(set(items), {"package:DESeq2", "package:limma", "package:S4Vectors",
                                       f"combo:{COMBO_ID}"})
@@ -418,11 +418,12 @@ class PlanToBuildTest(unittest.TestCase):
         lock = resolve_spec(item["spec"], bioc2u=True)["lock"]
         builder_hash = fingerprint.builder_hash(BUILDER)
         self.assertEqual(item["planned_fingerprint"],
-                         fingerprint.fingerprint(builder_hash, f"sha256:{BIOC2U_DIGEST}", item["spec"], lock))
+                         fingerprint.fingerprint(builder_hash, f"sha256:{BIOC2U_DIGEST}", item["spec"], lock,
+                                                 item["source"]))
         without_apt = [{k: v for k, v in row.items() if k != "apt"} for row in lock]
         self.assertNotEqual(item["planned_fingerprint"],
                             fingerprint.fingerprint(builder_hash, f"sha256:{BIOC2U_DIGEST}",
-                                                    item["spec"], without_apt))
+                                                    item["spec"], without_apt, item["source"]))
         code, results, _ = self.run_build(out, number)
         self.assertEqual(code, 0)
         self.assertEqual({r["status"] for r in results}, {"built"})

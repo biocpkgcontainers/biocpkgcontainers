@@ -18,8 +18,8 @@ def builder_hash(builder_dir):
     return digest.hexdigest()
 
 
-def fingerprint(builder_hash, base_digest, spec, lock_rows):
-    lines = [f"builder {builder_hash}", f"base {base_digest}", f"spec {canonical(spec)}"]
+def fingerprint(builder_hash, base_digest, spec, lock_rows, source):
+    lines = [f"builder {builder_hash}", f"base {base_digest}", f"source {source}", f"spec {canonical(spec)}"]
     for row in lock_rows:
         line = f"{row['package']} {row['version']}"
         if row.get("apt"):

@@ -93,6 +93,7 @@ and in its labels:
 
 | Label | Value |
 |---|---|
+| `org.opencontainers.image.source` | For a package image, the repository named after the package in the image owner's account when it exists; otherwise this repository |
 | `org.biocpkgcontainers.kind` | `package` or `combo` |
 | `org.biocpkgcontainers.id` | Package name or combo id |
 | `org.biocpkgcontainers.spec` | Canonical spec JSON |
@@ -125,6 +126,7 @@ The fingerprint of an image is the SHA-256 of:
 
 - `builder/Dockerfile`, `builder/install.R` and `builder/resolve.R`;
 - the digest of the base image;
+- the `org.opencontainers.image.source` repository;
 - the canonical spec;
 - every resolved package and version, and on `bioc2u` the candidate Debian
   package version.
@@ -197,6 +199,7 @@ combination images only when `--combos-dir` is given. It writes:
 | `--branches` | `release,devel` | Comma-separated branches |
 | `--variants` | `bioconductor,bioc2u` | Comma-separated variants |
 | `--combos-dir DIR` | none | Checkout of the combos repository |
+| `--package-repos FILE` | none | Repository names of the owner, one per line, for `org.opencontainers.image.source` |
 | `--force` | off | Plan images that are up to date |
 | `--only-missing` | off | Plan only images missing from one of their repositories |
 | `--failures FILE` | none | `failures.json` of earlier runs, for the retry delay |

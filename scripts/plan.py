@@ -67,6 +67,9 @@ def parse_args(argv=None):
     parser.add_argument("--failures", type=Path,
                         help="failures.json of earlier runs; images that keep failing are retried less often")
     parser.add_argument("--combos-dir", type=Path, help="checkout of the combos repository")
+    parser.add_argument("--package-repos", type=Path,
+                        help="repository names of the owner, one per line; a package image is linked to "
+                             "the repository named after its package")
     parser.add_argument("--out", type=Path, required=True, help="output directory")
     parser.add_argument("--max-jobs", type=_bounded(1, MATRIX_LIMIT))
     parser.add_argument("--max-weight", type=_bounded(1, 10 ** 6))
@@ -114,6 +117,8 @@ class Planner:
         self.package_targets = {(t["branch"], t["variant"]) for t in config["package_targets"]}
         self.specs, self.aliases = ({}, {}) if options.scope == "packages" else load_combos(options.combos_dir)
         self.failed = load_failures(options.failures)
+        self.builder_source = f"https://github.com/{self.owner}/{config['github']['builder_repo']}"
+        self.package_repos = load_package_repos(options.package_repos)
         self.today = failures.today()
         self.matched_ids = set()
         self.versions = None
@@ -200,7 +205,7 @@ class Planner:
             for alias in sorted(a for a, combo in self.aliases.items() if combo == cid):
                 refs += naming.refs(self.config, self.owner, "combo", variant, alias, info)
             items.append({"key": f"combo:{cid}", "kind": "combo", "id": cid,
-                          "spec": spec.normalize(entry["spec"]), "refs": refs})
+                          "spec": spec.normalize(entry["spec"]), "refs": refs, "source": self.builder_source})
         return items
 
     def package_candidates(self, base, variant, info, workdir):
@@ -221,8 +226,10 @@ class Planner:
             except naming.NamingError as exc:
                 warn(f"skipping {name}: {exc}")
                 continue
+            repo = self.package_repos.get(name.lower())
+            source = f"https://github.com/{self.owner}/{repo}" if repo else self.builder_source
             items.append({"key": f"package:{name}", "kind": "package", "id": name,
-                          "spec": spec.package_spec(name), "refs": refs})
+                          "spec": spec.package_spec(name), "refs": refs, "source": source})
         return items
 
     def unpublished(self, items):
@@ -251,7 +258,8 @@ class Planner:
                 target["unresolved"] += 1
                 continue
             lock = outcome.get("lock") or []
-            item["fingerprint"] = fingerprint.fingerprint(self.builder_hash, digest, item["spec"], lock)
+            item["fingerprint"] = fingerprint.fingerprint(self.builder_hash, digest, item["spec"], lock,
+                                                          item["source"])
             item["weight"] = fingerprint.weight(lock)
             target["resolution"][item["key"]] = {"status": None, "n_install": len(lock), "error": None,
                                                  "dropped": outcome.get("dropped") or []}
@@ -330,7 +338,6 @@ class Planner:
 
     def batch_file(self, target, items):
         info = target["info"]
-        github = self.config["github"]
         return {
             "target": target["target"],
             "branch": target["branch"],
@@ -338,8 +345,7 @@ class Planner:
             "bioc_version": info["version"],
             "variant": target["variant"],
             "base": target["base"],
-            "source_repo": f"https://github.com/{self.owner}/{github['builder_repo']}",
-            "items": [{"key": i["key"], "kind": i["kind"], "id": i["id"], "refs": i["refs"],
+            "items": [{"key": i["key"], "kind": i["kind"], "id": i["id"], "refs": i["refs"], "source": i["source"],
                        "spec": i["spec"], "planned_fingerprint": i["fingerprint"]} for i in items],
         }
 
@@ -353,6 +359,18 @@ def load_combos(root):
     except (combos.CombosError, ValueError, OSError) as exc:
         raise PlanError(f"cannot load combos from {root}: {exc}") from exc
     return specs, {alias: cid for alias, cid in aliases.items() if cid in specs}
+
+
+def load_package_repos(path):
+    """{lowercase name: name} of the owner's repositories that can hold a package's images."""
+    if path is None:
+        return {}
+    try:
+        lines = Path(path).read_text(encoding="utf-8").splitlines()
+    except OSError as exc:
+        warn(f"ignoring the package repositories: {exc}")
+        return {}
+    return {name.lower(): name for name in (line.strip() for line in lines) if _is_package_name(name)}
 
 
 def load_failures(path):
