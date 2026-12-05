@@ -442,6 +442,18 @@ class SyncTest(MirrorTestCase):
                          self.http.writes())
 
 
+    def test_push_rejection_keeps_the_server_reasons(self):
+        self.git.failures[("push", f"https://github.com/{OWNER}/limma.git")] = (
+            "remote: error: GH013: Repository rule violations found\n"
+            "remote: - Push cannot contain secrets\n"
+            " ! [remote rejected] devel -> devel (push declined)\n"
+            "error: failed to push some refs\n")
+        self.assertEqual(self.run_mirror(actions="true"), 0)
+        error = self.summary()["failed"]["limma"]
+        self.assertIn("GH013", error)
+        self.assertIn("push declined", error)
+        self.assertIn("failed to push some refs", error)
+
 class SecretTest(MirrorTestCase):
     def test_token_never_in_arguments_or_output(self):
         self.git.failures[("push", f"https://github.com/{OWNER}/limma.git")] = \

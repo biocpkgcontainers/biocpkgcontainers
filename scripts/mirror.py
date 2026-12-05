@@ -551,7 +551,10 @@ class Mirror:
             raise GitError(f"git {command}: {exc}") from None
         if proc.returncode != 0:
             lines = [line.strip() for line in (proc.stderr or "").splitlines() if line.strip()]
-            detail = self.redact(lines[-1])[:300] if lines else f"exit status {proc.returncode}"
+            # The server's reasons for a rejected push come before git's closing error line.
+            reasons = [line for line in lines if line.startswith(("remote:", "! ["))]
+            chosen = (reasons[:6] + lines[-1:]) if reasons else lines[-1:]
+            detail = self.redact(" | ".join(chosen))[:900] if chosen else f"exit status {proc.returncode}"
             raise GitError(f"git {command}: {detail}")
         return proc.stdout or ""
 
