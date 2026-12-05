@@ -139,7 +139,7 @@ built for that version's R; devel has no macOS binaries yet. Install a file
 with `install.packages("<file URL>", repos = NULL)`, after installing the
 package's dependencies.
 
-The `mirror.yml` workflow runs daily at 02:47 UTC. A new repository gets every
+The `mirror.yml` workflow runs hourly at minute 47. A new repository gets every
 branch of its package; after that, `devel` and the `RELEASE_<x>_<y>` branches
 are updated when they change upstream, including history rewrites. At most 400
 repositories (`max_create`) are created per run; the rest wait for the next one.
@@ -181,7 +181,7 @@ it at once.
 | `build.yml` | Daily at 04:17 UTC, on request from the site, manually | Plans, builds and publishes images; records failures on the `build-state` branch |
 | `conda.yml` | Manually | Copies Bioconductor conda packages to `ghcr.io/biocpkgcontainers/bioconductor-<name>`, one package per conda package |
 | `index.yml` | Daily at 03:41 UTC, manually | Builds the package index of both branches on the `data` branch, read by the site |
-| `mirror.yml` | Daily at 02:47 UTC, manually | Creates and updates the package repositories |
+| `mirror.yml` | Hourly at minute 47, manually | Creates and updates the package repositories |
 | `releases.yml` | Hourly at minute 41, manually | Adds r-universe binaries to the package repositories as releases |
 | `alias.yml` | When a custom name is merged in the combos repository | Copies a combination's images to the custom name |
 | `test.yml` | Pushes to `devel`, pull requests | Python, R and site tests |

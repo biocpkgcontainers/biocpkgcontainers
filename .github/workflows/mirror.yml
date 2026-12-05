@@ -2,7 +2,7 @@ name: Package repositories
 
 on:
   schedule:
-    - cron: "47 2 * * *"
+    - cron: "47 * * * *"
   workflow_dispatch:
     inputs:
       packages:
