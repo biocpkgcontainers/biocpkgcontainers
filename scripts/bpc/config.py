@@ -12,6 +12,7 @@ DEFAULT_PATH = ROOT / "config" / "project.json"
 KINDS = ("combo", "package")
 OWNER_RE = re.compile(r"^[a-z0-9](?:[a-z0-9]|-(?=[a-z0-9])){0,38}\Z")
 REPO_NAME_RE = re.compile(r"^[A-Za-z0-9._-]{1,100}\Z")
+STAGING_RE = re.compile(r"^[a-z0-9]+(?:[._-][a-z0-9]+)*\Z")
 
 
 class ConfigError(ValueError):
@@ -36,6 +37,7 @@ def validate(config):
     if config.get("registry") != "ghcr.io":
         raise ConfigError("registry must be ghcr.io")
     _images(config.get("images"))
+    _staging(config.get("staging"), config["images"])
     _tags(config.get("tags"))
     _bases(config.get("bases"))
     _targets(config.get("package_targets"))
@@ -84,6 +86,16 @@ def _images(section):
     every = [section[k][v] for k in KINDS for v in spec.VARIANTS]
     if len(set(every)) != len(every):
         raise ConfigError("image repository templates must be distinct")
+
+
+def _staging(name, images):
+    if not isinstance(name, str) or not STAGING_RE.fullmatch(name):
+        raise ConfigError("staging must be a registry repository name such as staging")
+    for kind in KINDS:
+        for template in images[kind].values():
+            prefix, _, suffix = template.partition("{lid}")
+            if name.startswith(prefix) and name.endswith(suffix):
+                raise ConfigError(f"staging {name!r} can collide with image template {template!r}")
 
 
 def _tags(section):

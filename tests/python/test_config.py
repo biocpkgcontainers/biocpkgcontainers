@@ -49,6 +49,11 @@ class ValidateTest(unittest.TestCase):
     def test_template_without_lid(self):
         self.assertInvalid(lambda c: c["images"]["package"].update(bioconductor="biocpkg"))
 
+    def test_staging(self):
+        self.assertInvalid(lambda c: c.pop("staging"))
+        self.assertInvalid(lambda c: c.update(staging="Staging"))
+        self.assertInvalid(lambda c: c.update(staging="biocpkg-staging"))
+
     def test_duplicate_templates(self):
         self.assertInvalid(lambda c: c["images"]["combo"].update(bioconductor="biocpkg-{lid}"))
 

@@ -17,7 +17,7 @@ from pathlib import Path
 SCHEMA = 1
 MAX_WAIT_DAYS = 16
 KEEP_DAYS = 4 * MAX_WAIT_DAYS
-CLEARING_STATUSES = frozenset({"built", "copied", "skipped"})
+CLEARING_STATUSES = frozenset({"built", "copied", "skipped", "staged"})
 TARGET_RE = re.compile(r"^(release|devel)/(bioconductor|bioc2u)\Z")
 KEY_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9:._-]{0,99}\Z")
 HASH_RE = re.compile(r"^[0-9a-f]{64}\Z")

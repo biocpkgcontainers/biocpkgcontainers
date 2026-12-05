@@ -227,9 +227,13 @@ class Planner:
                 warn(f"skipping {name}: {exc}")
                 continue
             repo = self.package_repos.get(name.lower())
-            source = f"https://github.com/{self.owner}/{repo}" if repo else self.builder_source
-            items.append({"key": f"package:{name}", "kind": "package", "id": name,
-                          "spec": spec.package_spec(name), "refs": refs, "source": source})
+            item = {"key": f"package:{name}", "kind": "package", "id": name,
+                    "spec": spec.package_spec(name), "refs": refs, "source": self.builder_source}
+            if repo:
+                # A package linked to another repository is published by the publish job.
+                item["source"] = f"https://github.com/{self.owner}/{repo}"
+                item["stage"] = naming.stage_ref(self.config, self.owner, "package", variant, name, info)
+            items.append(item)
         return items
 
     def unpublished(self, items):
@@ -346,6 +350,7 @@ class Planner:
             "variant": target["variant"],
             "base": target["base"],
             "items": [{"key": i["key"], "kind": i["kind"], "id": i["id"], "refs": i["refs"], "source": i["source"],
+                       **({"stage": i["stage"]} if "stage" in i else {}),
                        "spec": i["spec"], "planned_fingerprint": i["fingerprint"]} for i in items],
         }
 

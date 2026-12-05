@@ -99,6 +99,15 @@ def _validate_item(item, index):
             or specs.combo_id(spec) != item_id:
         raise BatchError(f"{where}: id {item_id!r} is not the id of its spec")
     _string(item, "source", SOURCE_RE, where)
+    if "stage" in item:
+        if kind != "package":
+            raise BatchError(f"{where}.stage is only valid for package images")
+        try:
+            _, reference = parse_ref(item["stage"])
+        except ValueError as exc:
+            raise BatchError(f"{where}.stage: {exc}") from None
+        if "@" in item["stage"] or reference.startswith("sha256:"):
+            raise BatchError(f"{where}.stage must be a tagged reference")
     refs = item.get("refs")
     if not isinstance(refs, list) or not refs or len(set(refs)) != len(refs):
         raise BatchError(f"{where}.refs must be a non-empty list of unique references")
@@ -214,7 +223,11 @@ class BatchBuilder:
         rows = entry.get("lock") or []
         base_digest = self.batch["base"].split("@", 1)[1]
         fingerprint = fingerprints.fingerprint(builder_hash, base_digest, item["spec"], rows, item["source"])
-        if not self.force and self._published_fingerprint(item["refs"][0]) == fingerprint:
+        stage = item.get("stage")
+        if stage and not self.force and self._published_fingerprint(stage) == fingerprint:
+            self._print(f"{item['key']}: staged image is up to date")
+            return self._result(item, "staged", fingerprint, rows)
+        if not stage and not self.force and self._published_fingerprint(item["refs"][0]) == fingerprint:
             outdated = [ref for ref in naming.checked_refs(item["refs"])[1:]
                         if self._published_fingerprint(ref) != fingerprint]
             if not outdated:
@@ -229,12 +242,12 @@ class BatchBuilder:
             with self._commands_paused():
                 self._build(context, item, fingerprint)
             if self.push:
-                self._push(item["refs"])
+                self._push(_built_refs(item))
             status, error = "built", None
         except (BuildError, OSError) as exc:
             status, error = "failed", str(exc)
         finally:
-            self._cleanup(context, item["refs"])
+            self._cleanup(context, _built_refs(item))
             self._print("::endgroup::")
         if error:
             self._print(annotation("error", f"{item['key']}: {error}"))
@@ -313,7 +326,7 @@ class BatchBuilder:
         args = ["build", "--progress=plain", "--file", str(self.builder_dir / "Dockerfile")]
         for key, value in self.build_args(item, fingerprint).items():
             args += ["--build-arg", f"{key}={value}"]
-        for ref in item["refs"]:
+        for ref in _built_refs(item):
             args += ["--tag", ref]
         args.append(str(context))
         result = self.docker.run(args)
@@ -359,7 +372,7 @@ class BatchBuilder:
         shutil.rmtree(context, ignore_errors=True)
 
     def _result(self, item, status, fingerprint=None, rows=None, error=None, seconds=0.0):
-        return {
+        result = {
             "key": item["key"],
             "status": status,
             "fingerprint": fingerprint,
@@ -368,9 +381,17 @@ class BatchBuilder:
             "seconds": round(seconds, 1),
             "error": error,
         }
+        if item.get("stage"):
+            result["stage"] = item["stage"]
+        return result
 
     def _print(self, line):
         print(line, file=self.out, flush=True)
+
+
+def _built_refs(item):
+    """References a build is tagged and pushed with: the staging reference when there is one."""
+    return [item["stage"]] if item.get("stage") else item["refs"]
 
 
 def _short(text):

@@ -76,6 +76,18 @@ def refs(config, owner, kind, variant, id, branch_info):
     return [f"{repo}:{tag}" for tag in tags(config, branch_info)]
 
 
+def stage_ref(config, owner, kind, variant, id, branch_info):
+    """Staging reference of an image published by a separate job, for example
+    'ghcr.io/<owner>/staging:release-bioconductor-deseq2'."""
+    validate_id(kind, id)
+    if not OWNER_RE.fullmatch(owner or ""):
+        raise NamingError(f"invalid registry owner: {owner!r}")
+    tag = f"{branch_info['branch']}-{variant}-{kind}-{id.lower()}"
+    if not _TAG_RE.fullmatch(tag):
+        raise NamingError(f"{tag!r} is not a valid tag")
+    return f"{config['registry']}/{owner}/{config['staging']}:{tag}"
+
+
 def checked_refs(refs):
     """The first reference of each repository, in order.
 

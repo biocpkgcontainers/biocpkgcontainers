@@ -13,6 +13,7 @@
     "state_branch": "build-state"
   },
   "registry": "ghcr.io",
+  "staging": "staging",
   "images": {
     "package": {
       "bioconductor": "biocpkg-{lid}",

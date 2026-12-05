@@ -66,6 +66,7 @@ jobs:
       max_parallel: ${{ steps.settings.outputs.max_parallel }}
       force: ${{ steps.settings.outputs.force }}
       state_branch: ${{ steps.settings.outputs.state_branch }}
+      owner: ${{ steps.settings.outputs.owner }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -149,7 +150,8 @@ jobs:
           FORCE: ${{ steps.settings.outputs.force }}
           MAX_JOBS: ${{ steps.settings.outputs.max_jobs }}
           OWNER: ${{ steps.settings.outputs.owner }}
-          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Package images published by the publish job start private; only that token can read them.
+          REGISTRY_TOKEN: ${{ secrets.PACKAGES_TOKEN || secrets.GITHUB_TOKEN }}
           GH_TOKEN: ${{ github.token }}
         run: |
           args=(--owner "$OWNER" --combos-dir combos --failures state/failures.json --out plan --prune-bases)
@@ -229,8 +231,83 @@ jobs:
           retention-days: 14
           overwrite: true
 
-  report:
+  publish:
+    name: publish ${{ matrix.target }} ${{ matrix.batch }}
     needs: [plan, build]
+    if: >-
+      always() && needs.plan.result == 'success' && needs.plan.outputs.count != '0' && !inputs.dry_run
+      && (needs.build.result == 'success' || needs.build.result == 'failure')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download the plan
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: plan
+          path: plan
+
+      - name: Download the results
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          pattern: results-${{ matrix.batch }}
+          path: results
+
+      - name: Find staged images
+        id: staged
+        env:
+          BATCH: ${{ matrix.batch }}
+        run: |
+          file="results/results-$BATCH.json"
+          count=0
+          if [[ -f "$file" ]]; then
+            count=$(jq '[.[] | select(.stage and (.status == "built" or .status == "staged"))] | length' "$file")
+          fi
+          echo "count=$count" >> "$GITHUB_OUTPUT"
+
+      # setup-oras v2.0.1 lists ORAS releases up to 1.3.3.
+      - uses: oras-project/setup-oras@1d808f7d7f6995cc68b7bf507bfe5c5446e1dc9d # v2.0.1
+        if: steps.staged.outputs.count != '0'
+        with:
+          url: https://github.com/oras-project/oras/releases/download/v1.3.4/oras_1.3.4_linux_amd64.tar.gz
+          checksum: f27adb935022d94df8dc77719c322dda592c78a0d57a6f7dcdd8d900b248c454
+
+      - name: Publish staged images
+        if: steps.staged.outputs.count != '0'
+        env:
+          BATCH: ${{ matrix.batch }}
+          PUBLISH_TOKEN: ${{ secrets.PACKAGES_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$PUBLISH_TOKEN" ]]; then
+            echo "::error::the PACKAGES_TOKEN secret is required to publish package images"
+            exit 1
+          fi
+          login=$(curl -sSf -H "Authorization: Bearer $PUBLISH_TOKEN" https://api.github.com/user | jq -r .login)
+          printf '%s' "$PUBLISH_TOKEN" | oras login ghcr.io --registry-config "$RUNNER_TEMP/publish.json" \
+            -u "$login" --password-stdin
+          python3 scripts/publish.py --batch "plan/batches/$BATCH.json" --results "results/results-$BATCH.json" \
+            --registry-config "$RUNNER_TEMP/publish.json" --out "publish-$BATCH.json"
+
+      - name: Upload the publish results
+        if: always() && steps.staged.outputs.count != '0'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: publish-${{ matrix.batch }}
+          path: publish-${{ matrix.batch }}.json
+          if-no-files-found: warn
+          retention-days: 14
+          overwrite: true
+
+  report:
+    needs: [plan, build, publish]
     if: always() && needs.plan.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -252,6 +329,13 @@ jobs:
         with:
           pattern: results-*
           path: results
+          merge-multiple: true
+
+      - name: Download the publish results
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          pattern: publish-*
+          path: publish
           merge-multiple: true
 
       - name: Record failures
@@ -304,7 +388,8 @@ jobs:
           from collections import Counter
           from pathlib import Path
 
-          STATUSES = ("built", "copied", "skipped", "deferred", "failed", "unresolved")
+          STATUSES = ("built", "staged", "copied", "skipped", "deferred", "failed", "unresolved")
+          PUBLISH_STATUSES = ("published", "current", "failed")
 
           def cell(text):
               return str(text or "").replace("|", "\\|").replace("\n", " ")[:300]
@@ -345,6 +430,20 @@ jobs:
               lines += [f"| {t} | {cell(k)} | {s} | {cell(e)} |" for t, k, s, e in failures[:200]]
               if len(failures) > 200:
                   lines.append(f"\n{len(failures) - 200} more failures in the results artifacts.")
+          published = Counter()
+          for path in sorted(Path("publish").glob("publish-*.json")):
+              try:
+                  for row in json.loads(path.read_text()):
+                      published[row.get("status")] += 1
+                      if row.get("status") == "failed":
+                          failures.append(("publish", row.get("key"), "failed", row.get("error")))
+              except (OSError, ValueError) as exc:
+                  print(f"::warning::cannot read {path.name}: {exc}")
+          if published:
+              lines += ["", "### Published package images", "",
+                        "| " + " | ".join(PUBLISH_STATUSES) + " |",
+                        "| " + " | ".join("---:" for _ in PUBLISH_STATUSES) + " |",
+                        "| " + " | ".join(str(published[s]) for s in PUBLISH_STATUSES) + " |"]
           failed_targets = [t for t in plan["summary"]["targets"] if t["status"] == "failed"]
           if failed_targets:
               lines += ["", "### Targets that could not be planned", ""]
@@ -357,3 +456,38 @@ jobs:
               print(f"::error::{t['target']} could not be planned: {reason}")
           sys.exit(1 if failed_targets else 0)
           PY
+
+      - name: List private packages
+        if: always()
+        env:
+          PUBLISH_TOKEN: ${{ secrets.PACKAGES_TOKEN }}
+          OWNER: ${{ needs.plan.outputs.owner }}
+        run: |
+          if [[ -z "$PUBLISH_TOKEN" ]]; then
+            exit 0
+          fi
+          if ! GH_TOKEN="$PUBLISH_TOKEN" gh api --paginate \
+              "orgs/$OWNER/packages?package_type=container&visibility=private&per_page=100" \
+              --jq '.[].name' | sort > private-packages.txt; then
+            echo "::warning::cannot list the private packages of $OWNER"
+            exit 0
+          fi
+          count=$(wc -l < private-packages.txt)
+          if [[ "$count" -gt 0 ]]; then
+            {
+              echo "### Private packages ($count)"
+              echo
+              echo "These packages need their visibility changed to public in their package settings."
+              echo
+              head -100 private-packages.txt | sed 's/^/- /'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload the list of private packages
+        if: always() && hashFiles('private-packages.txt') != ''
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: private-packages
+          path: private-packages.txt
+          retention-days: 14
+          overwrite: true

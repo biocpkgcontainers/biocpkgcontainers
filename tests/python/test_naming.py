@@ -70,6 +70,17 @@ class NamingTest(unittest.TestCase):
             naming.repository_name(self.config, "package", "conda", "limma")
 
 
+class StageRefTest(unittest.TestCase):
+    def test_stage_ref(self):
+        cfg = config.load()
+        self.assertEqual(naming.stage_ref(cfg, "acme", "package", "bioc2u", "DESeq2", {"branch": "release"}),
+                         "ghcr.io/acme/staging:release-bioc2u-package-deseq2")
+        with self.assertRaises(naming.NamingError):
+            naming.stage_ref(cfg, "Acme", "package", "bioc2u", "DESeq2", {"branch": "release"})
+        with self.assertRaises(naming.NamingError):
+            naming.stage_ref(cfg, "acme", "package", "bioc2u", "bad name", {"branch": "release"})
+
+
 class ValidateIdTest(unittest.TestCase):
     def test_package_names(self):
         for name in ("DESeq2", "data.table", "R6", "BiocGenerics"):

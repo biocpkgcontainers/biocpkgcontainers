@@ -33,6 +33,7 @@ LOCK = [
     {"package": "DESeq2", "version": "1.50.0", "repo": "BioCsoft", "needs_compilation": True},
 ]
 PACKAGE_SOURCE = "https://github.com/acme/DESeq2"
+STAGE = "ghcr.io/acme/staging:release-bioconductor-package-deseq2"
 BUILDER_SOURCE = "https://github.com/acme/biocpkgcontainers"
 
 
@@ -249,6 +250,40 @@ class BuildBatchTest(unittest.TestCase):
         self.assertEqual(results["package:DESeq2"]["fingerprint"], current)
         self.assertEqual(results[f"combo:{COMBO_ID}"]["status"], "built")
         self.assertEqual(len(docker.commands("build")), 1)
+
+    def staged_batch(self):
+        batch = make_batch()
+        batch["items"][0]["stage"] = STAGE
+        return batch
+
+    def test_staged_item_is_built_and_pushed_to_its_stage_only(self):
+        docker = FakeDocker(locks())
+        self.assertEqual(self.run_batch(docker, FakeRegistry(), "--push", batch=self.staged_batch()), 0, self.stdout)
+        result = self.results()["package:DESeq2"]
+        self.assertEqual((result["status"], result["stage"]), ("built", STAGE))
+        builds = [[c[i + 1] for i, a in enumerate(c) if a == "--tag"] for c in docker.commands("build")]
+        self.assertEqual(builds[0], [STAGE])
+        pushed = [c[1] for c in docker.commands("push")]
+        self.assertIn(STAGE, pushed)
+        self.assertFalse(set(PACKAGE_REFS) & set(pushed))
+
+    def test_staged_item_with_a_current_stage_is_not_rebuilt(self):
+        current = expected_fingerprint(spec.package_spec("DESeq2"), LOCK)
+        registry = FakeRegistry({STAGE: {fingerprint.LABEL: current}})
+        docker = FakeDocker(locks())
+        self.assertEqual(self.run_batch(docker, registry, "--push", batch=self.staged_batch()), 0, self.stdout)
+        result = self.results()["package:DESeq2"]
+        self.assertEqual((result["status"], result["fingerprint"]), ("staged", current))
+        self.assertNotIn(PACKAGE_REFS[0], registry.queried)
+        self.assertEqual(len(docker.commands("build")), 1)
+
+    def test_stage_is_only_valid_for_tagged_package_references(self):
+        for change in (lambda b: b["items"][1].update(stage=STAGE),
+                       lambda b: b["items"][0].update(stage=STAGE.split(":")[0] + "@" + DIGEST)):
+            batch = make_batch()
+            change(batch)
+            with self.assertRaises(build_batch.BatchError):
+                build_batch.validate_batch(batch)
 
     def test_alias_repository_without_the_image_gets_a_copy(self):
         combo = expected_fingerprint(COMBO_SPEC, LOCK[1:], BUILDER_SOURCE)

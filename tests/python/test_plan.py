@@ -256,7 +256,10 @@ class EndToEndTest(PlanTestCase):
         self.assertEqual(deseq2["planned_fingerprint"],
                          self.expected_fingerprint(BIOC2U_BASE, spec.package_spec("DESeq2"), ["DESeq2"],
                                                    "https://github.com/acme/deseq2"))
+        self.assertEqual(deseq2["stage"], "ghcr.io/acme/staging:release-bioc2u-package-deseq2")
         self.assertEqual(planned[("release/bioc2u", "package:limma")]["source"], BUILDER_SOURCE)
+        self.assertNotIn("stage", planned[("release/bioc2u", "package:limma")])
+        self.assertNotIn("stage", planned[("release/bioconductor", f"combo:{COMBO_ID}")])
         self.assertEqual(planned[("release/bioconductor", f"combo:{COMBO_ID}")]["source"], BUILDER_SOURCE)
 
     def test_unreadable_package_repos_link_to_the_builder(self):
