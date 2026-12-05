@@ -131,6 +131,14 @@ or from [git.bioconductor.org](https://git.bioconductor.org) for packages
 missing there, with Actions, issues, wiki and projects turned off. Report
 problems with a package to its Bioconductor maintainers.
 
+Each package repository has GitHub Releases with R binary packages copied from
+[r-universe](https://r-universe.dev): one release for the current Bioconductor
+release and one pre-release for Bioconductor devel. A release holds the source
+tarball and binaries for Windows, macOS and Ubuntu 26.04 (x86_64 and ARM)
+built for that version's R; devel has no macOS binaries yet. Install a file
+with `install.packages("<file URL>", repos = NULL)`, after installing the
+package's dependencies.
+
 The `mirror.yml` workflow runs daily at 02:47 UTC. A new repository gets every
 branch of its package; after that, `devel` and the `RELEASE_<x>_<y>` branches
 are updated when they change upstream, including history rewrites. At most 400
@@ -174,6 +182,7 @@ it at once.
 | `conda.yml` | Manually | Copies Bioconductor conda packages to `ghcr.io/biocpkgcontainers/bioconductor-<name>`, one package per conda package |
 | `index.yml` | Daily at 03:41 UTC, manually | Builds the package index of both branches on the `data` branch, read by the site |
 | `mirror.yml` | Daily at 02:47 UTC, manually | Creates and updates the package repositories |
+| `releases.yml` | Hourly at minute 41, manually | Adds r-universe binaries to the package repositories as releases |
 | `alias.yml` | When a custom name is merged in the combos repository | Copies a combination's images to the custom name |
 | `test.yml` | Pushes to `devel`, pull requests | Python, R and site tests |
 
@@ -301,6 +310,7 @@ load.
 | `scripts/combos.py` | Validates the combos repository and computes combo ids |
 | `scripts/record_failures.py` | Updates `failures.json` from the results of a run |
 | `scripts/mirror.py` | Creates the package repositories and copies their branches from upstream |
+| `scripts/releases.py` | Copies r-universe binaries to releases of the package repositories |
 | `scripts/index.R` | Package index read by the site |
 | `scripts/bpc/` | Python modules shared by the scripts |
 | `config/project.json` | Owner, image names, tags, bases, targets and limits |

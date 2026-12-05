@@ -1,0 +1,68 @@
+name: Package releases
+
+on:
+  schedule:
+    - cron: "41 * * * *"
+  workflow_dispatch:
+    inputs:
+      packages:
+        description: JSON list of package names; [] for every package
+        type: string
+        default: "[]"
+      branches:
+        description: Comma-separated Bioconductor branches
+        type: string
+        default: release,devel
+      max_writes:
+        description: Maximum releases, uploads and deletions in this run
+        type: string
+        default: "450"
+      dry_run:
+        description: Report what would be published without writing
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: releases
+  cancel-in-progress: false
+
+jobs:
+  releases:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Publish the releases
+        env:
+          MIRROR_TOKEN: ${{ secrets.MIRROR_TOKEN }}
+          PACKAGES: ${{ inputs.packages || '[]' }}
+          BRANCHES: ${{ inputs.branches || 'release,devel' }}
+          MAX_WRITES: ${{ inputs.max_writes || '450' }}
+          DRY_RUN: ${{ inputs.dry_run && 'true' || 'false' }}
+        run: |
+          if [[ -z "$MIRROR_TOKEN" ]]; then
+            echo "::error::the MIRROR_TOKEN secret is empty or not set"
+            exit 1
+          fi
+          args=(--owner "$GITHUB_REPOSITORY_OWNER" --packages "$PACKAGES" --branches "$BRANCHES"
+                --max-writes "$MAX_WRITES" --out releases.json)
+          if [[ "$DRY_RUN" == "true" ]]; then
+            args+=(--dry-run)
+          fi
+          python3 scripts/releases.py "${args[@]}"
+
+      - name: Upload the summary
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: releases
+          path: releases.json
+          if-no-files-found: warn
+          retention-days: 14
+          overwrite: true
