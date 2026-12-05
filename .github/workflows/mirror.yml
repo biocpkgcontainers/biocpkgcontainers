@@ -1,0 +1,63 @@
+name: Package repositories
+
+on:
+  schedule:
+    - cron: "47 2 * * *"
+  workflow_dispatch:
+    inputs:
+      packages:
+        description: JSON list of package names; [] for every package
+        type: string
+        default: "[]"
+      max_create:
+        description: Maximum number of repositories to create
+        type: string
+        default: "400"
+      dry_run:
+        description: Report what would be created and pushed without writing
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mirror
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Create and update the repositories
+        env:
+          MIRROR_TOKEN: ${{ secrets.MIRROR_TOKEN }}
+          PACKAGES: ${{ inputs.packages || '[]' }}
+          MAX_CREATE: ${{ inputs.max_create || '400' }}
+          DRY_RUN: ${{ inputs.dry_run && 'true' || 'false' }}
+        run: |
+          if [[ -z "$MIRROR_TOKEN" ]]; then
+            echo "::error::the MIRROR_TOKEN secret is empty or not set"
+            exit 1
+          fi
+          args=(--packages "$PACKAGES" --max-create "$MAX_CREATE" --out mirror.json)
+          if [[ "$DRY_RUN" == "true" ]]; then
+            args+=(--dry-run)
+          fi
+          python3 scripts/mirror.py "${args[@]}" > summary.md
+          cat summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the summary
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: mirror
+          path: mirror.json
+          if-no-files-found: warn
+          retention-days: 14
+          overwrite: true

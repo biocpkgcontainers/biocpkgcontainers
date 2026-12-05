@@ -120,6 +120,22 @@ repository; after the pull request is merged, the images are also published
 with `<name>` in place of the id and the same tags. The combos repository
 documents the file format, the id computation and the rules for names.
 
+## Package repositories
+
+Each Bioconductor software package of the current release and devel has a
+repository named after it in the
+[biocpkgcontainers](https://github.com/biocpkgcontainers) organization, such as
+[DNAcopy](https://github.com/biocpkgcontainers/DNAcopy). It is a read-only copy
+of the package's git branches from [github.com/bioc](https://github.com/bioc),
+or from [git.bioconductor.org](https://git.bioconductor.org) for packages
+missing there, with Actions, issues, wiki and projects turned off. Report
+problems with a package to its Bioconductor maintainers.
+
+The `mirror.yml` workflow runs daily at 02:47 UTC. A new repository gets every
+branch of its package; after that, `devel` and the `RELEASE_<x>_<y>` branches
+are updated when they change upstream, including history rewrites. At most 400
+repositories (`max_create`) are created per run; the rest wait for the next one.
+
 ## Rebuilds
 
 The fingerprint of an image is the SHA-256 of:
@@ -151,6 +167,7 @@ it at once.
 |---|---|---|
 | `build.yml` | Daily at 04:17 UTC, on request from the site, manually | Plans, builds and pushes images; records failures on the `build-state` branch |
 | `index.yml` | Daily at 03:41 UTC, manually | Builds the package index of both branches on the `data` branch, read by the site |
+| `mirror.yml` | Daily at 02:47 UTC, manually | Creates and updates the package repositories |
 | `alias.yml` | When a custom name is merged in the combos repository | Copies a combination's images to the custom name |
 | `test.yml` | Pushes to `devel`, pull requests | Python, R and site tests |
 
@@ -275,6 +292,7 @@ load.
 | `scripts/alias.py` | Copies a combination's images to an approved custom name |
 | `scripts/combos.py` | Validates the combos repository and computes combo ids |
 | `scripts/record_failures.py` | Updates `failures.json` from the results of a run |
+| `scripts/mirror.py` | Creates the package repositories and copies their branches from upstream |
 | `scripts/index.R` | Package index read by the site |
 | `scripts/bpc/` | Python modules shared by the scripts |
 | `config/project.json` | Owner, image names, tags, bases, targets and limits |
