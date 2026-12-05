@@ -1,0 +1,82 @@
+name: Copy conda packages
+
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: Source channel registry
+        type: string
+        default: ghcr.io/almahmoud/biocpkgconda
+      packages:
+        description: JSON list of package names; [] for every package with a repository
+        type: string
+        default: "[]"
+      max_copies:
+        description: Maximum number of files to copy
+        type: string
+        default: "5000"
+      dry_run:
+        description: List the files to copy without copying
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: conda-copy
+  cancel-in-progress: false
+
+jobs:
+  copy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # setup-oras v2.0.1 lists ORAS releases up to 1.3.3.
+      - uses: oras-project/setup-oras@1d808f7d7f6995cc68b7bf507bfe5c5446e1dc9d # v2.0.1
+        with:
+          url: https://github.com/oras-project/oras/releases/download/v1.3.4/oras_1.3.4_linux_amd64.tar.gz
+          checksum: f27adb935022d94df8dc77719c322dda592c78a0d57a6f7dcdd8d900b248c454
+
+      - name: Copy
+        env:
+          PUBLISH_TOKEN: ${{ secrets.PACKAGES_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          OWNER: ${{ github.repository_owner }}
+          SOURCE: ${{ inputs.source }}
+          PACKAGES: ${{ inputs.packages }}
+          MAX_COPIES: ${{ inputs.max_copies }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$PUBLISH_TOKEN" ]]; then
+            echo "::error::the PACKAGES_TOKEN secret is required"
+            exit 1
+          fi
+          if ! [[ "$MAX_COPIES" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::max_copies must be a positive number"
+            exit 1
+          fi
+          gh api --paginate "orgs/$OWNER/repos?per_page=100" --jq '.[].name' > package-repos.txt
+          login=$(curl -sSf -H "Authorization: Bearer $PUBLISH_TOKEN" https://api.github.com/user | jq -r .login)
+          printf '%s' "$PUBLISH_TOKEN" | oras login ghcr.io --registry-config "$RUNNER_TEMP/publish.json" \
+            -u "$login" --password-stdin
+          args=(--source "$SOURCE" --registry-config "$RUNNER_TEMP/publish.json" --package-repos package-repos.txt
+                --packages "$PACKAGES" --max-copies "$MAX_COPIES" --owner "$OWNER" --out conda-copy.json)
+          if [[ "$DRY_RUN" == "true" ]]; then
+            args+=(--dry-run)
+          fi
+          python3 scripts/conda_copy.py "${args[@]}"
+
+      - name: Upload the outcome
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: conda-copy
+          path: conda-copy.json
+          if-no-files-found: warn
+          retention-days: 14
