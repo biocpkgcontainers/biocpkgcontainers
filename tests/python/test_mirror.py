@@ -176,7 +176,7 @@ class MirrorTestCase(unittest.TestCase):
             "https://git.bioconductor.org/packages/h5vc": {"devel": sha("h5-devel"),
                                                            "RELEASE_3_23": sha("h5-323")},
             "https://github.com/bioc/limma": {"devel": sha("limma-devel"), "RELEASE_3_23": sha("limma-323"),
-                                              "RELEASE_3_22": sha("limma-322")},
+                                              "RELEASE_3_22": sha("limma-322"), "HEAD": sha("limma-devel")},
             "https://github.com/bioc/NewPkg": {"devel": sha("new-devel")},
             "https://github.com/bioc/Foo": {"devel": sha("foo-devel")},
             f"https://github.com/{OWNER}/DNAcopy.git": {"devel": sha("dna-devel"), "RELEASE_3_23": sha("old"),
@@ -376,9 +376,17 @@ class SyncTest(MirrorTestCase):
         fetches = {argv[argv.index("--quiet") + 1]: argv[argv.index("--quiet") + 2:]
                    for argv, _ in self.git.commands("fetch")}
         pushes = {remote(argv): argv[argv.index(remote(argv)) + 1:] for argv, _ in self.git.commands("push")}
-        self.assertEqual(fetches["https://github.com/bioc/limma"], ["+refs/heads/*:refs/heads/*"])
-        self.assertEqual(pushes[f"https://github.com/{OWNER}/limma.git"], ["+refs/heads/*:refs/heads/*"])
+        refspecs = [f"+refs/heads/{b}:refs/heads/{b}" for b in ("RELEASE_3_22", "RELEASE_3_23", "devel")]
+        self.assertEqual(fetches["https://github.com/bioc/limma"], refspecs)
+        self.assertEqual(pushes[f"https://github.com/{OWNER}/limma.git"], refspecs)
         self.assertEqual(self.summary()["synced"]["limma"], ["RELEASE_3_22", "RELEASE_3_23", "devel"])
+
+    def test_head_branch_is_removed_from_existing_repositories(self):
+        self.git.heads[f"https://github.com/{OWNER}/CNAnorm.git"]["HEAD"] = sha("cna-devel")
+        self.assertEqual(self.run_mirror(), 0)
+        pushes = [argv for argv, _ in self.git.commands("push") if f"https://github.com/{OWNER}/CNAnorm.git" in argv]
+        self.assertEqual(pushes[0][-1:], [":refs/heads/HEAD"])
+        self.assertFalse([argv for argv, _ in self.git.commands("fetch") if "https://github.com/bioc/CNAnorm" in argv])
 
     def test_existing_repositories_get_changed_branches_only(self):
         self.assertEqual(self.run_mirror(), 0)

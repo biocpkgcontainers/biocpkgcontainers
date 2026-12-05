@@ -32,6 +32,8 @@ HOMEPAGE = "https://biocpkgcontainers.org"
 RESERVED = (".github", "biocpkgconda")
 DEFAULT_BRANCH = "devel"
 SYNCED_RE = re.compile(r"^(devel|RELEASE_[0-9]+_[0-9]+)\Z")
+# The bioc mirrors carry a branch named HEAD, which git confuses with the symbolic HEAD.
+EXCLUDED_BRANCHES = frozenset({"HEAD"})
 SHA_RE = re.compile(r"^[0-9a-f]{40}(?:[0-9a-f]{24})?\Z")
 SEGMENT_RE = re.compile(r"^[A-Za-z0-9._-]+\Z")
 LOGIN_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})(?:\[bot\])?\Z")
@@ -94,6 +96,7 @@ class Package:
     error: str = None
     new: bool = False
     branches: list = field(default_factory=list)
+    remove: list = field(default_factory=list)
 
 
 def main(argv=None, *, urlopen=urllib.request.urlopen, runner=None, sleep=time.sleep, clock=time.time):
@@ -359,7 +362,8 @@ class Mirror:
                 self.fail(pkg, pkg.error)
             elif pkg.exists and "devel" in pkg.heads:
                 pkg.branches = changed_branches(pkg.upstream_heads, pkg.heads)
-                if pkg.branches:
+                pkg.remove = sorted(EXCLUDED_BRANCHES & set(pkg.heads))
+                if pkg.branches or pkg.remove:
                     to_update.append(pkg)
                 else:
                     self.current += 1
@@ -396,7 +400,7 @@ class Mirror:
             if error:
                 self.fail(pkg, f"push failed: {error}")
                 continue
-            branches = sorted(pkg.upstream_heads) if pkg.new else pkg.branches
+            branches = mirrored_branches(pkg.upstream_heads) if pkg.new else pkg.branches
             self.synced[pkg.name] = branches
             log(f"{'would push' if self.dry_run else 'pushed'} {self.owner}/{pkg.repo}: "
                 + ", ".join(branches))
@@ -517,18 +521,18 @@ class Mirror:
         """Copies the package's branches from upstream; returns an error message or None."""
         if self.dry_run:
             return None
-        if pkg.new:
-            refspecs = ["+refs/heads/*:refs/heads/*"]
-        else:
-            refspecs = [f"+refs/heads/{b}:refs/heads/{b}" for b in pkg.branches]
+        branches = mirrored_branches(pkg.upstream_heads) if pkg.new else pkg.branches
+        refspecs = [f"+refs/heads/{b}:refs/heads/{b}" for b in branches]
+        deletions = [f":refs/heads/{b}" for b in pkg.remove]
         url = self.repo_url(pkg.repo)
         try:
             check_write_url(url, self.owner)
             with tempfile.TemporaryDirectory(prefix="bpc-mirror-") as workdir:
                 self.git("init", ["--bare", "--quiet", workdir], timeout=LS_REMOTE_TIMEOUT)
-                self.git("fetch", ["--no-tags", "--quiet", pkg.upstream, *refspecs], cwd=workdir,
-                         timeout=TRANSFER_TIMEOUT)
-                self.git("push", ["--quiet", "--atomic", url, *refspecs], cwd=workdir,
+                if refspecs:
+                    self.git("fetch", ["--no-tags", "--quiet", pkg.upstream, *refspecs], cwd=workdir,
+                             timeout=TRANSFER_TIMEOUT)
+                self.git("push", ["--quiet", "--atomic", url, *refspecs, *deletions], cwd=workdir,
                          timeout=TRANSFER_TIMEOUT, auth=True)
         except (GitError, MirrorError, OSError) as exc:
             return str(exc)
@@ -598,6 +602,11 @@ class Mirror:
             "deferred": sorted(self.deferred, key=str.lower),
             "stopped": self.stopped,
         }
+
+
+def mirrored_branches(upstream):
+    """Every upstream branch a new repository gets."""
+    return sorted(b for b in upstream if b not in EXCLUDED_BRANCHES)
 
 
 def changed_branches(upstream, mirrored):
