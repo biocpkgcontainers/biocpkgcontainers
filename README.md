@@ -153,6 +153,11 @@ inside its pinned base and builds the images that do not exist or whose
 custom-name repository that lacks the current image of its combination gets a
 copy of it.
 
+A package image whose package has a repository in the organization is built
+to `ghcr.io/biocpkgcontainers/staging` and then copied to its published
+references by the publish job, which runs no package code. GitHub lists such an
+image under the package's repository.
+
 Images are packed into batches by estimated build cost, one build job per
 batch: package images before combination images and, within each kind, new
 images first, then outdated ones, then those whose last build failed. Batches
@@ -165,7 +170,8 @@ it at once.
 
 | Workflow | Runs | Does |
 |---|---|---|
-| `build.yml` | Daily at 04:17 UTC, on request from the site, manually | Plans, builds and pushes images; records failures on the `build-state` branch |
+| `build.yml` | Daily at 04:17 UTC, on request from the site, manually | Plans, builds and publishes images; records failures on the `build-state` branch |
+| `conda.yml` | Manually | Copies Bioconductor conda packages to `ghcr.io/biocpkgcontainers/bioconductor-<name>`, one package per conda package |
 | `index.yml` | Daily at 03:41 UTC, manually | Builds the package index of both branches on the `data` branch, read by the site |
 | `mirror.yml` | Daily at 02:47 UTC, manually | Creates and updates the package repositories |
 | `alias.yml` | When a custom name is merged in the combos repository | Copies a combination's images to the custom name |
@@ -289,6 +295,8 @@ load.
 | `builder/` | `Dockerfile`, `install.R`, `resolve.R` and `action.yml`, the composite action that builds one batch |
 | `scripts/plan.py` | Build planner |
 | `scripts/build_batch.py` | Resolves, builds and pushes the images of one batch |
+| `scripts/publish.py` | Copies staged package images to their published references |
+| `scripts/conda_copy.py` | Copies conda packages from a channel registry to one package per conda package |
 | `scripts/alias.py` | Copies a combination's images to an approved custom name |
 | `scripts/combos.py` | Validates the combos repository and computes combo ids |
 | `scripts/record_failures.py` | Updates `failures.json` from the results of a run |
