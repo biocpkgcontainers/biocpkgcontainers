@@ -58,7 +58,8 @@ def parse_args(argv):
     parser.add_argument("--batch", type=Path, required=True, help="batch file of the build job")
     parser.add_argument("--results", type=Path, required=True, help="results file of the build job")
     parser.add_argument("--registry-config", type=Path, required=True,
-                        help="oras credentials file with write access to the published packages")
+                        help="oras credentials file that reads the staging package and writes "
+                             "the published packages")
     parser.add_argument("--out", type=Path, help="write the outcome of every staged image here")
     parser.add_argument("--owner", help="registry owner (default: github.owner in the configuration)")
     parser.add_argument("--config", type=Path, default=project_config.DEFAULT_PATH)
@@ -125,7 +126,9 @@ class Publisher:
         return None if labels is None else labels.get(LABEL)
 
     def _copy(self, source, destination):
-        command = ["oras", "cp", "--to-registry-config", str(self.registry_config), source, destination]
+        config = str(self.registry_config)
+        command = ["oras", "cp", "--from-registry-config", config, "--to-registry-config", config,
+                   source, destination]
         error = ""
         for attempt in range(COPY_ATTEMPTS):
             if attempt:

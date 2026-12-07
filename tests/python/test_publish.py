@@ -91,7 +91,8 @@ class PublishTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual([o["status"] for o in outcomes], ["published"])
         self.assertEqual(run.commands, [[
-            "oras", "cp", "--to-registry-config", str(self.tmp / "auth.json"), STAGE,
+            "oras", "cp", "--from-registry-config", str(self.tmp / "auth.json"),
+            "--to-registry-config", str(self.tmp / "auth.json"), STAGE,
             "ghcr.io/biocpkgcontainers/biocpkg-dnacopy:RELEASE_3_24,release"]])
         self.assertIn("published", self.summary)
 
