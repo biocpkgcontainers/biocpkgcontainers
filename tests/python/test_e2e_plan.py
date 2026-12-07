@@ -302,10 +302,10 @@ class PlanToBuildTest(unittest.TestCase):
             "ghcr.io/acme/bioc2u-deseq2:RELEASE_3_23",
             "ghcr.io/acme/bioc2u-deseq2:release"])
         self.assertEqual(items[f"combo:{COMBO_ID}"]["refs"], [
-            f"ghcr.io/acme/biocpkg-combo-bioc2u-{COMBO_ID}:RELEASE_3_23",
-            f"ghcr.io/acme/biocpkg-combo-bioc2u-{COMBO_ID}:release",
-            "ghcr.io/acme/biocpkg-combo-bioc2u-rnaseq:RELEASE_3_23",
-            "ghcr.io/acme/biocpkg-combo-bioc2u-rnaseq:release"])
+            f"ghcr.io/acme/combo-bioc2u-{COMBO_ID}:RELEASE_3_23",
+            f"ghcr.io/acme/combo-bioc2u-{COMBO_ID}:release",
+            "ghcr.io/acme/combo-bioc2u-rnaseq:RELEASE_3_23",
+            "ghcr.io/acme/combo-bioc2u-rnaseq:release"])
         devel = self.read(out / "batches" / f"{self.batch_number(out, 'devel/bioconductor')}.json")
         self.assertEqual(devel["bioc_branch"], "devel")
         self.assertEqual({tuple(i["refs"]) for i in devel["items"] if i["id"] == "limma"},
@@ -400,7 +400,7 @@ class PlanToBuildTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual({r["key"]: r["status"] for r in results}, {f"combo:{COMBO_ID}": "copied"})
         self.assertEqual(len(self.docker.commands("build")), builds)
-        alias_refs = ["ghcr.io/acme/biocpkg-combo-rnaseq:RELEASE_3_23", "ghcr.io/acme/biocpkg-combo-rnaseq:release"]
+        alias_refs = ["ghcr.io/acme/combo-rnaseq:RELEASE_3_23", "ghcr.io/acme/combo-rnaseq:release"]
         self.assertEqual([c[1] for c in self.docker.commands("push")][-2:], list(reversed(alias_refs)))
         planned = results[0]["fingerprint"]
         for ref in alias_refs:

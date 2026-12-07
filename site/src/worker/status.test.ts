@@ -19,8 +19,8 @@ const RUN = {
   created_at: "2026-10-06T10:00:00Z",
   display_title: `build combos ["${ID}"]`,
 };
-const IMAGE = `${OWNER}/biocpkg-combo-${ID}`;
-const BIOC2U_IMAGE = `${OWNER}/biocpkg-combo-bioc2u-${ID}`;
+const IMAGE = `${OWNER}/combo-${ID}`;
+const BIOC2U_IMAGE = `${OWNER}/combo-bioc2u-${ID}`;
 const CREATED = "2026-10-06T09:00:00Z";
 
 function limiter(binding: "READ_LIMITER" | "GLOBAL_READ_LIMITER"): FakeLimiter {
@@ -91,7 +91,7 @@ describe("GET /api/combos/<id>", () => {
         {
           branch: "devel",
           variant: "bioconductor",
-          refs: [`${REGISTRY}/biocpkg-combo-${ID}:devel`, `${REGISTRY}/biocpkg-combo-deseq-limma:devel`],
+          refs: [`${REGISTRY}/combo-${ID}:devel`, `${REGISTRY}/combo-deseq-limma:devel`],
           available: true,
           created: "2026-10-06T09:00:00.000Z",
         },
@@ -101,10 +101,10 @@ describe("GET /api/combos/<id>", () => {
           available: false,
           created: null,
           refs: [
-            `${REGISTRY}/biocpkg-combo-bioc2u-${ID}:RELEASE_3_23`,
-            `${REGISTRY}/biocpkg-combo-bioc2u-${ID}:release`,
-            `${REGISTRY}/biocpkg-combo-bioc2u-deseq-limma:RELEASE_3_23`,
-            `${REGISTRY}/biocpkg-combo-bioc2u-deseq-limma:release`,
+            `${REGISTRY}/combo-bioc2u-${ID}:RELEASE_3_23`,
+            `${REGISTRY}/combo-bioc2u-${ID}:release`,
+            `${REGISTRY}/combo-bioc2u-deseq-limma:RELEASE_3_23`,
+            `${REGISTRY}/combo-bioc2u-deseq-limma:release`,
           ],
         },
         {
@@ -113,10 +113,10 @@ describe("GET /api/combos/<id>", () => {
           available: false,
           created: null,
           refs: [
-            `${REGISTRY}/biocpkg-combo-${ID}:RELEASE_3_23`,
-            `${REGISTRY}/biocpkg-combo-${ID}:release`,
-            `${REGISTRY}/biocpkg-combo-deseq-limma:RELEASE_3_23`,
-            `${REGISTRY}/biocpkg-combo-deseq-limma:release`,
+            `${REGISTRY}/combo-${ID}:RELEASE_3_23`,
+            `${REGISTRY}/combo-${ID}:release`,
+            `${REGISTRY}/combo-deseq-limma:RELEASE_3_23`,
+            `${REGISTRY}/combo-deseq-limma:release`,
           ],
         },
       ],

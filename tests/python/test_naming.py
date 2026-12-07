@@ -28,9 +28,9 @@ class NamingTest(unittest.TestCase):
 
     def test_combo_repositories(self):
         self.assertEqual(naming.repository_name(self.config, "combo", "bioconductor", "434da92b86a4178f"),
-                         "biocpkg-combo-434da92b86a4178f")
+                         "combo-434da92b86a4178f")
         self.assertEqual(naming.repository_name(self.config, "combo", "bioc2u", "rnaseq-basics"),
-                         "biocpkg-combo-bioc2u-rnaseq-basics")
+                         "combo-bioc2u-rnaseq-basics")
 
     def test_release_tags(self):
         self.assertEqual(naming.tags(self.config, RELEASE), ["RELEASE_3_23", "release"])
@@ -40,7 +40,7 @@ class NamingTest(unittest.TestCase):
     def test_devel_tags(self):
         self.assertEqual(naming.tags(self.config, DEVEL), ["devel"])
         self.assertEqual(naming.refs(self.config, "acme", "combo", "bioconductor", "434da92b86a4178f", DEVEL),
-                         ["ghcr.io/acme/biocpkg-combo-434da92b86a4178f:devel"])
+                         ["ghcr.io/acme/combo-434da92b86a4178f:devel"])
 
     def test_tag_template_with_version(self):
         self.config["tags"]["devel"] = ["devel", "{version}", "devel"]

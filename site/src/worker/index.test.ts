@@ -38,7 +38,7 @@ describe("GET /api/config", () => {
       registry: "ghcr.io/biocpkgcontainers",
       images: {
         package: { bioconductor: "{lid}", bioc2u: "bioc2u-{lid}" },
-        combo: { bioconductor: "biocpkg-combo-{lid}", bioc2u: "biocpkg-combo-bioc2u-{lid}" },
+        combo: { bioconductor: "combo-{lid}", bioc2u: "combo-bioc2u-{lid}" },
       },
       limits: { max_selected: 100, max_install: 2500, max_targets: 4 },
       builder_repo: "biocpkgcontainers/biocpkgcontainers",

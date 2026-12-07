@@ -271,10 +271,10 @@ class EndToEndTest(PlanTestCase):
     def test_combo_refs_include_aliases(self):
         item = self.planned()[("release/bioconductor", f"combo:{COMBO_ID}")]
         self.assertEqual(item["refs"], [
-            f"ghcr.io/acme/biocpkg-combo-{COMBO_ID}:RELEASE_3_23",
-            f"ghcr.io/acme/biocpkg-combo-{COMBO_ID}:release",
-            "ghcr.io/acme/biocpkg-combo-rnaseq:RELEASE_3_23",
-            "ghcr.io/acme/biocpkg-combo-rnaseq:release",
+            f"ghcr.io/acme/combo-{COMBO_ID}:RELEASE_3_23",
+            f"ghcr.io/acme/combo-{COMBO_ID}:release",
+            "ghcr.io/acme/combo-rnaseq:RELEASE_3_23",
+            "ghcr.io/acme/combo-rnaseq:release",
         ])
         self.assertEqual(item["spec"], COMBO_SPEC)
 
@@ -407,8 +407,8 @@ class AliasTest(PlanTestCase):
     def setUp(self):
         super().setUp()
         self.combo = self.expected_fingerprint(RELEASE_BASE, COMBO_SPEC, ["DESeq2", "limma"])
-        self.id_ref = f"ghcr.io/acme/biocpkg-combo-{COMBO_ID}:RELEASE_3_23"
-        self.alias_ref = "ghcr.io/acme/biocpkg-combo-rnaseq:RELEASE_3_23"
+        self.id_ref = f"ghcr.io/acme/combo-{COMBO_ID}:RELEASE_3_23"
+        self.alias_ref = "ghcr.io/acme/combo-rnaseq:RELEASE_3_23"
 
     def test_alias_without_images_is_planned(self):
         self.existing = {self.id_ref: self.combo}
@@ -439,7 +439,7 @@ class RegistryErrorTest(PlanTestCase):
 
     def test_mostly_unreadable_labels_fail_only_that_target(self):
         self.failing = {"ghcr.io/acme/limma:RELEASE_3_23", "ghcr.io/acme/deseq2:RELEASE_3_23",
-                        f"ghcr.io/acme/biocpkg-combo-{COMBO_ID}:RELEASE_3_23"}
+                        f"ghcr.io/acme/combo-{COMBO_ID}:RELEASE_3_23"}
         self.assertEqual(self.run_plan(), 0, self.stderr)
         targets = self.targets()
         self.assertEqual(targets["release/bioconductor"]["status"], "failed")
@@ -516,11 +516,11 @@ class OnlyMissingTest(PlanTestCase):
         self.existing = {
             "ghcr.io/acme/deseq2:RELEASE_3_23": "0" * 64,
             "ghcr.io/acme/limma:RELEASE_3_23": "0" * 64,
-            f"ghcr.io/acme/biocpkg-combo-{COMBO_ID}:RELEASE_3_23": combo,
+            f"ghcr.io/acme/combo-{COMBO_ID}:RELEASE_3_23": combo,
         }
 
     def test_published_combos_pull_no_base(self):
-        self.existing["ghcr.io/acme/biocpkg-combo-rnaseq:RELEASE_3_23"] = "0" * 64
+        self.existing["ghcr.io/acme/combo-rnaseq:RELEASE_3_23"] = "0" * 64
         self.assertEqual(self.run_plan("--scope", "combos", "--only-missing"), 0, self.stderr)
         self.assertEqual(self.read("plan.json")["matrix"], [])
         self.assertEqual(self.resolver.pulled, [])

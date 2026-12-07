@@ -147,7 +147,7 @@ export function validateAlias(alias: unknown): string {
   if (RESERVED_ALIASES.has(alias)) {
     throw new SpecError(`alias '${alias}' is reserved`);
   }
-  // biocpkg-combo-bioc2u-<x> is the bioc2u image of alias <x>.
+  // combo-bioc2u-<x> is the bioc2u image of alias <x>.
   if (alias.startsWith("bioc2u-")) {
     throw new SpecError("alias must not start with 'bioc2u-'");
   }

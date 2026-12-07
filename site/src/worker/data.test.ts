@@ -60,6 +60,6 @@ describe("image references", () => {
   it("lowercases ids and owner", () => {
     const target = { branch: "devel", variant: "bioc2u" } as const;
     const images = comboImages({ ...env, GITHUB_OWNER: "BiocPkgContainers" }, ["Mixed-Alias"], [target], versions);
-    expect(images).toEqual([{ ...target, refs: ["ghcr.io/biocpkgcontainers/biocpkg-combo-bioc2u-mixed-alias:devel"] }]);
+    expect(images).toEqual([{ ...target, refs: ["ghcr.io/biocpkgcontainers/combo-bioc2u-mixed-alias:devel"] }]);
   });
 });

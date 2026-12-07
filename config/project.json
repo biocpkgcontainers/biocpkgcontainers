@@ -20,8 +20,8 @@
       "bioc2u": "bioc2u-{lid}"
     },
     "combo": {
-      "bioconductor": "biocpkg-combo-{lid}",
-      "bioc2u": "biocpkg-combo-bioc2u-{lid}"
+      "bioconductor": "combo-{lid}",
+      "bioc2u": "combo-bioc2u-{lid}"
     }
   },
   "tags": {

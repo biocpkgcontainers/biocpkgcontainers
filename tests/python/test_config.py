@@ -54,8 +54,8 @@ class ValidateTest(unittest.TestCase):
         self.assertInvalid(lambda c: c.update(staging="Staging"))
         self.assertInvalid(lambda c: c.update(staging="staging"))
         self.assertInvalid(lambda c: c.update(staging="bioc2u-deseq2"))
-        self.assertInvalid(lambda c: c.update(staging="biocpkg-combo-shared"))
-        self.assertInvalid(lambda c: c.update(staging="biocpkg-combo-0123456789abcdef"))
+        self.assertInvalid(lambda c: c.update(staging="combo-shared"))
+        self.assertInvalid(lambda c: c.update(staging="combo-0123456789abcdef"))
 
     def test_duplicate_templates(self):
         self.assertInvalid(lambda c: c["images"]["combo"].update(bioconductor="{lid}"))

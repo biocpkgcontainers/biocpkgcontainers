@@ -21,8 +21,8 @@ and request a combination at
 |---|---|
 | Package, `bioconductor` base | `ghcr.io/biocpkgcontainers/<package>` |
 | Package, `bioc2u` base | `ghcr.io/biocpkgcontainers/bioc2u-<package>` |
-| Combination, `bioconductor` base | `ghcr.io/biocpkgcontainers/biocpkg-combo-<id>` |
-| Combination, `bioc2u` base | `ghcr.io/biocpkgcontainers/biocpkg-combo-bioc2u-<id>` |
+| Combination, `bioconductor` base | `ghcr.io/biocpkgcontainers/combo-<id>` |
+| Combination, `bioc2u` base | `ghcr.io/biocpkgcontainers/combo-bioc2u-<id>` |
 
 `<package>` is the R package name in lowercase. `<id>` is a 16-character combo
 id or an approved custom name.
@@ -42,8 +42,8 @@ Bioconductor versions come from
 ghcr.io/biocpkgcontainers/deseq2:devel
 ghcr.io/biocpkgcontainers/deseq2:RELEASE_3_23
 ghcr.io/biocpkgcontainers/bioc2u-deseq2:release
-ghcr.io/biocpkgcontainers/biocpkg-combo-434da92b86a4178f:release
-ghcr.io/biocpkgcontainers/biocpkg-combo-bioc2u-my-rnaseq:RELEASE_3_23
+ghcr.io/biocpkgcontainers/combo-434da92b86a4178f:release
+ghcr.io/biocpkgcontainers/combo-bioc2u-my-rnaseq:RELEASE_3_23
 ```
 
 ### Bases

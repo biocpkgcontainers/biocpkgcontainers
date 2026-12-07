@@ -24,9 +24,9 @@ describe("probeImages", () => {
   });
 
   it.each([
-    "docker.io/biocpkgcontainers/biocpkg-combo-0123456789abcdef:devel",
-    "ghcr.io/BiocPkgContainers/biocpkg-combo-0123456789abcdef:devel",
-    "ghcr.io/-owner/biocpkg-combo-0123456789abcdef:devel",
+    "docker.io/biocpkgcontainers/combo-0123456789abcdef:devel",
+    "ghcr.io/BiocPkgContainers/combo-0123456789abcdef:devel",
+    "ghcr.io/-owner/combo-0123456789abcdef:devel",
     "ghcr.io/owner/a/b:devel",
     "ghcr.io/owner/name..x:devel",
     "ghcr.io/owner/Name:devel",

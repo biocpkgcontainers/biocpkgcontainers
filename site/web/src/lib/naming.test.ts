@@ -27,7 +27,7 @@ describe("image references", () => {
     expect(repositoryName(DEFAULT_NAMING, "package", "bioc2u", "SummarizedExperiment")).toBe(
       "bioc2u-summarizedexperiment",
     );
-    expect(repositoryName(DEFAULT_NAMING, "combo", "bioc2u", "0123456789abcdef")).toBe("biocpkg-combo-bioc2u-0123456789abcdef");
+    expect(repositoryName(DEFAULT_NAMING, "combo", "bioc2u", "0123456789abcdef")).toBe("combo-bioc2u-0123456789abcdef");
   });
 
   it("builds every reference of a target", () => {
@@ -36,18 +36,18 @@ describe("image references", () => {
       "ghcr.io/biocpkgcontainers/deseq2:release",
     ]);
     expect(imageRefs(DEFAULT_NAMING, "combo", "bioconductor", "rnaseq-tools", "devel", "3.24")).toEqual([
-      "ghcr.io/biocpkgcontainers/biocpkg-combo-rnaseq-tools:devel",
+      "ghcr.io/biocpkgcontainers/combo-rnaseq-tools:devel",
     ]);
   });
 
   it("picks the references of one id from a combination's references", () => {
     const refs = [
-      "ghcr.io/other/biocpkg-combo-0123456789abcdef:devel",
-      "ghcr.io/other/biocpkg-combo-rnaseq-tools:devel",
-      "ghcr.io/other/biocpkg-combo-xrnaseq-tools:devel",
+      "ghcr.io/other/combo-0123456789abcdef:devel",
+      "ghcr.io/other/combo-rnaseq-tools:devel",
+      "ghcr.io/other/combo-xrnaseq-tools:devel",
     ];
     expect(refsOf(DEFAULT_NAMING, "combo", "bioconductor", "rnaseq-tools", refs)).toEqual([
-      "ghcr.io/other/biocpkg-combo-rnaseq-tools:devel",
+      "ghcr.io/other/combo-rnaseq-tools:devel",
     ]);
     expect(refsOf(DEFAULT_NAMING, "combo", "bioc2u", "rnaseq-tools", refs)).toEqual([]);
   });
@@ -64,8 +64,8 @@ describe("image references", () => {
 
 describe("pull commands", () => {
   it("prefixes a plain reference with docker pull", () => {
-    expect(pullCommand("ghcr.io/biocpkgcontainers/biocpkg-combo-0123456789abcdef:release")).toBe(
-      "docker pull ghcr.io/biocpkgcontainers/biocpkg-combo-0123456789abcdef:release",
+    expect(pullCommand("ghcr.io/biocpkgcontainers/combo-0123456789abcdef:release")).toBe(
+      "docker pull ghcr.io/biocpkgcontainers/combo-0123456789abcdef:release",
     );
     expect(pullCommand("localhost:5000/team/limma:devel")).toBe("docker pull localhost:5000/team/limma:devel");
   });
@@ -88,13 +88,13 @@ describe("reference groups", () => {
   const refs = (repository: string, tags: string[]) => tags.map((tag) => `${REGISTRY}/${repository}:${tag}`);
 
   it("keeps the references of one repository in one group", () => {
-    const own = refs("biocpkg-combo-0123456789abcdef", ["RELEASE_3_23", "release"]);
-    expect(groupRefs(own)).toEqual([{ name: "biocpkg-combo-0123456789abcdef", refs: own }]);
+    const own = refs("combo-0123456789abcdef", ["RELEASE_3_23", "release"]);
+    expect(groupRefs(own)).toEqual([{ name: "combo-0123456789abcdef", refs: own }]);
   });
 
   it("names each repository by its id or alias", () => {
-    const own = refs("biocpkg-combo-bioc2u-0123456789abcdef", ["RELEASE_3_23", "release"]);
-    const alias = refs("biocpkg-combo-bioc2u-0123-tools", ["RELEASE_3_23", "release"]);
+    const own = refs("combo-bioc2u-0123456789abcdef", ["RELEASE_3_23", "release"]);
+    const alias = refs("combo-bioc2u-0123-tools", ["RELEASE_3_23", "release"]);
     expect(groupRefs([...own, ...alias])).toEqual([
       { name: "0123456789abcdef", refs: own },
       { name: "0123-tools", refs: alias },
@@ -102,9 +102,9 @@ describe("reference groups", () => {
   });
 
   it("falls back to the full repository when names would repeat", () => {
-    const a = "ghcr.io/a/biocpkg-combo-x:devel";
-    const b = "ghcr.io/b/biocpkg-combo-x:devel";
-    expect(groupRefs([a, b]).map((group) => group.name)).toEqual(["ghcr.io/a/biocpkg-combo-x", "ghcr.io/b/biocpkg-combo-x"]);
+    const a = "ghcr.io/a/combo-x:devel";
+    const b = "ghcr.io/b/combo-x:devel";
+    expect(groupRefs([a, b]).map((group) => group.name)).toEqual(["ghcr.io/a/combo-x", "ghcr.io/b/combo-x"]);
   });
 
   it("is empty without references", () => {

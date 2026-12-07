@@ -24,10 +24,10 @@ COMBO_SPEC = spec.normalize({"schema": 1, "packages": [
     {"name": "DESeq2", "deps": True, "suggests": False}]})
 COMBO_ID = spec.combo_id(COMBO_SPEC)
 PACKAGE_REFS = ["ghcr.io/acme/deseq2:RELEASE_3_23", "ghcr.io/acme/deseq2:release"]
-COMBO_REFS = [f"ghcr.io/acme/biocpkg-combo-{COMBO_ID}:RELEASE_3_23",
-              f"ghcr.io/acme/biocpkg-combo-{COMBO_ID}:release",
-              "ghcr.io/acme/biocpkg-combo-my-combo:RELEASE_3_23",
-              "ghcr.io/acme/biocpkg-combo-my-combo:release"]
+COMBO_REFS = [f"ghcr.io/acme/combo-{COMBO_ID}:RELEASE_3_23",
+              f"ghcr.io/acme/combo-{COMBO_ID}:release",
+              "ghcr.io/acme/combo-my-combo:RELEASE_3_23",
+              "ghcr.io/acme/combo-my-combo:release"]
 LOCK = [
     {"package": "BiocGenerics", "version": "0.56.0", "repo": "BioCcontainers", "needs_compilation": False},
     {"package": "DESeq2", "version": "1.50.0", "repo": "BioCsoft", "needs_compilation": True},
@@ -192,8 +192,8 @@ class BuildBatchTest(unittest.TestCase):
         self.assertEqual([c[1] for c in docker.commands("push")],
                          list(reversed(PACKAGE_REFS)) + list(reversed(COMBO_REFS)))
         self.assertEqual(registry.probed, ["ghcr.io/acme/deseq2",
-                                           "ghcr.io/acme/biocpkg-combo-my-combo",
-                                           f"ghcr.io/acme/biocpkg-combo-{COMBO_ID}"])
+                                           "ghcr.io/acme/combo-my-combo",
+                                           f"ghcr.io/acme/combo-{COMBO_ID}"])
         self.assertEqual(registry.queried, [PACKAGE_REFS[0], COMBO_REFS[0]])
         self.assertEqual(len(docker.commands("image")), 2)
         self.assertEqual(docker.commands("builder"), [["builder", "prune", "--force"]] * 2)
@@ -300,7 +300,7 @@ class BuildBatchTest(unittest.TestCase):
         self.assertEqual([c[1] for c in docker.commands("push")][-2:], [COMBO_REFS[3], COMBO_REFS[2]])
         self.assertEqual(docker.commands("image")[-1], ["image", "rm", "--force", COMBO_REFS[0],
                                                         COMBO_REFS[2], COMBO_REFS[3]])
-        self.assertIn("ghcr.io/acme/biocpkg-combo-my-combo", registry.probed)
+        self.assertIn("ghcr.io/acme/combo-my-combo", registry.probed)
 
     def test_published_alias_is_up_to_date(self):
         combo = expected_fingerprint(COMBO_SPEC, LOCK[1:], BUILDER_SOURCE)

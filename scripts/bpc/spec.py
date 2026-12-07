@@ -87,6 +87,6 @@ def validate_alias(alias):
     if alias in RESERVED_ALIASES:
         raise SpecError(f"alias '{alias}' is reserved")
     if alias.startswith("bioc2u-"):
-        # biocpkg-combo-bioc2u-<x> is also the bioc2u image of alias <x>.
+        # combo-bioc2u-<x> is also the bioc2u image of alias <x>.
         raise SpecError("alias must not start with 'bioc2u-'")
     return alias

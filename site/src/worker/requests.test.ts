@@ -31,7 +31,7 @@ async function ok(response: Response): Promise<ComboRequestResponse> {
   return (await response.json()) as ComboRequestResponse;
 }
 
-function comboRefs(id: string, tags: string[], prefix = "biocpkg-combo-"): string[] {
+function comboRefs(id: string, tags: string[], prefix = "combo-"): string[] {
   return tags.map((tag) => `${REGISTRY}/${prefix}${id}:${tag}`);
 }
 
@@ -358,9 +358,9 @@ describe("POST /api/requests: combos", () => {
       inputs: { scope: "combos", ids: `["${fixture.id}"]`, branches: "devel,release", variants: "bioc2u,bioconductor" },
     });
     expect(result.images.map((image) => image.refs[0])).toEqual([
-      `${REGISTRY}/biocpkg-combo-${fixture.id}:devel`,
-      `${REGISTRY}/biocpkg-combo-bioc2u-${fixture.id}:RELEASE_3_23`,
-      `${REGISTRY}/biocpkg-combo-${fixture.id}:RELEASE_3_23`,
+      `${REGISTRY}/combo-${fixture.id}:devel`,
+      `${REGISTRY}/combo-bioc2u-${fixture.id}:RELEASE_3_23`,
+      `${REGISTRY}/combo-${fixture.id}:RELEASE_3_23`,
     ]);
   });
 
@@ -628,7 +628,7 @@ describe("POST /api/requests: aliases", () => {
     expect(pr).toMatchObject({ title: `Add alias ${ALIAS} for combo ${ID}`, head: `alias/${ALIAS}`, base: "main" });
     expect(pr.body).toContain("| DESeq2 | yes | no |");
     expect(pr.body).toContain("- release / bioconductor");
-    expect(pr.body).toContain(`\`${REGISTRY}/biocpkg-combo-${ALIAS}:RELEASE_3_23\``);
+    expect(pr.body).toContain(`\`${REGISTRY}/combo-${ALIAS}:RELEASE_3_23\``);
   });
 
   it("restarts a branch left over from a closed request", async () => {

@@ -18,8 +18,8 @@ import alias  # noqa: E402
 from bpc import config  # noqa: E402
 
 COMBO = "434da92b86a4178f"
-SOURCE = f"ghcr.io/acme/biocpkg-combo-{COMBO}"
-TARGET = "ghcr.io/acme/biocpkg-combo-rnaseq"
+SOURCE = f"ghcr.io/acme/combo-{COMBO}"
+TARGET = "ghcr.io/acme/combo-rnaseq"
 RELEASE = "sha256:" + "1" * 64
 DEVEL = "sha256:" + "2" * 64
 OLD = "sha256:" + "3" * 64
@@ -82,9 +82,9 @@ class PublishTest(unittest.TestCase):
         self.assertEqual(self.commands[0], ["docker", "pull", f"{SOURCE}@{OLD}"])
 
     def test_bioc2u_variant(self):
-        reg = FakeRegistry({f"ghcr.io/acme/biocpkg-combo-bioc2u-{COMBO}:release": RELEASE})
+        reg = FakeRegistry({f"ghcr.io/acme/combo-bioc2u-{COMBO}:release": RELEASE})
         _, pushed, _ = self.publish(reg)
-        self.assertEqual(pushed, ["ghcr.io/acme/biocpkg-combo-bioc2u-rnaseq:release"])
+        self.assertEqual(pushed, ["ghcr.io/acme/combo-bioc2u-rnaseq:release"])
 
     def test_warns_when_private(self):
         reg = FakeRegistry({f"{SOURCE}:devel": DEVEL}, public=False)
