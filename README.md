@@ -6,7 +6,7 @@ with the package, its dependencies and the packages it suggests. Combination
 images hold a requested set of packages from Bioconductor and CRAN.
 
 ```sh
-docker pull ghcr.io/biocpkgcontainers/biocpkg-deseq2:release
+docker pull ghcr.io/biocpkgcontainers/deseq2:release
 ```
 
 Find a package's image at [biocpkgcontainers.org](https://biocpkgcontainers.org)
@@ -19,8 +19,8 @@ and request a combination at
 
 | Image | Repository |
 |---|---|
-| Package, `bioconductor` base | `ghcr.io/biocpkgcontainers/biocpkg-<package>` |
-| Package, `bioc2u` base | `ghcr.io/biocpkgcontainers/biocpkg-bioc2u-<package>` |
+| Package, `bioconductor` base | `ghcr.io/biocpkgcontainers/<package>` |
+| Package, `bioc2u` base | `ghcr.io/biocpkgcontainers/bioc2u-<package>` |
 | Combination, `bioconductor` base | `ghcr.io/biocpkgcontainers/biocpkg-combo-<id>` |
 | Combination, `bioc2u` base | `ghcr.io/biocpkgcontainers/biocpkg-combo-bioc2u-<id>` |
 
@@ -39,9 +39,9 @@ Bioconductor versions come from
 `RELEASE_<x>_<y>` tag is no longer updated once the next release replaces it.
 
 ```text
-ghcr.io/biocpkgcontainers/biocpkg-deseq2:devel
-ghcr.io/biocpkgcontainers/biocpkg-deseq2:RELEASE_3_23
-ghcr.io/biocpkgcontainers/biocpkg-bioc2u-deseq2:release
+ghcr.io/biocpkgcontainers/deseq2:devel
+ghcr.io/biocpkgcontainers/deseq2:RELEASE_3_23
+ghcr.io/biocpkgcontainers/bioc2u-deseq2:release
 ghcr.io/biocpkgcontainers/biocpkg-combo-434da92b86a4178f:release
 ghcr.io/biocpkgcontainers/biocpkg-combo-bioc2u-my-rnaseq:RELEASE_3_23
 ```
@@ -164,7 +164,7 @@ custom-name repository that lacks the current image of its combination gets a
 copy of it.
 
 A package image whose package has a repository in the organization is built
-to `ghcr.io/biocpkgcontainers/staging` and then copied to its published
+to `ghcr.io/biocpkgcontainers/build-staging` and then copied to its published
 references by the publish job, which runs no package code. GitHub lists such an
 image under the package's repository.
 

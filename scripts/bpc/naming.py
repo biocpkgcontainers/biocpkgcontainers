@@ -34,7 +34,7 @@ def validate_id(kind, id):
 
 
 def repository_name(config, kind, variant, id):
-    """Repository name without registry and owner, for example 'biocpkg-deseq2'."""
+    """Repository name without registry and owner, for example 'deseq2'."""
     validate_id(kind, id)
     try:
         template = config["images"][kind][variant]
@@ -47,7 +47,7 @@ def repository_name(config, kind, variant, id):
 
 
 def repository(config, owner, kind, variant, id):
-    """Full repository, for example 'ghcr.io/<owner>/biocpkg-deseq2'."""
+    """Full repository, for example 'ghcr.io/<owner>/deseq2'."""
     if not OWNER_RE.fullmatch(owner or ""):
         raise NamingError(f"invalid registry owner: {owner!r}")
     return f"{config['registry']}/{owner}/{repository_name(config, kind, variant, id)}"
@@ -78,7 +78,7 @@ def refs(config, owner, kind, variant, id, branch_info):
 
 def stage_ref(config, owner, kind, variant, id, branch_info):
     """Staging reference of an image published by a separate job, for example
-    'ghcr.io/<owner>/staging:release-bioconductor-deseq2'."""
+    'ghcr.io/<owner>/build-staging:release-bioconductor-package-deseq2'."""
     validate_id(kind, id)
     if not OWNER_RE.fullmatch(owner or ""):
         raise NamingError(f"invalid registry owner: {owner!r}")

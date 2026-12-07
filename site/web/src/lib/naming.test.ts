@@ -23,17 +23,17 @@ describe("tags", () => {
 
 describe("image references", () => {
   it("lowercases the id into the repository template", () => {
-    expect(repositoryName(DEFAULT_NAMING, "package", "bioconductor", "DESeq2")).toBe("biocpkg-deseq2");
+    expect(repositoryName(DEFAULT_NAMING, "package", "bioconductor", "DESeq2")).toBe("deseq2");
     expect(repositoryName(DEFAULT_NAMING, "package", "bioc2u", "SummarizedExperiment")).toBe(
-      "biocpkg-bioc2u-summarizedexperiment",
+      "bioc2u-summarizedexperiment",
     );
     expect(repositoryName(DEFAULT_NAMING, "combo", "bioc2u", "0123456789abcdef")).toBe("biocpkg-combo-bioc2u-0123456789abcdef");
   });
 
   it("builds every reference of a target", () => {
     expect(imageRefs(DEFAULT_NAMING, "package", "bioconductor", "DESeq2", "release", "3.23")).toEqual([
-      "ghcr.io/biocpkgcontainers/biocpkg-deseq2:RELEASE_3_23",
-      "ghcr.io/biocpkgcontainers/biocpkg-deseq2:release",
+      "ghcr.io/biocpkgcontainers/deseq2:RELEASE_3_23",
+      "ghcr.io/biocpkgcontainers/deseq2:release",
     ]);
     expect(imageRefs(DEFAULT_NAMING, "combo", "bioconductor", "rnaseq-tools", "devel", "3.24")).toEqual([
       "ghcr.io/biocpkgcontainers/biocpkg-combo-rnaseq-tools:devel",
@@ -53,12 +53,12 @@ describe("image references", () => {
   });
 
   it("splits a reference into registry, repository and tag", () => {
-    expect(splitRef("ghcr.io/biocpkgcontainers/biocpkg-deseq2:RELEASE_3_23")).toEqual({
+    expect(splitRef("ghcr.io/biocpkgcontainers/deseq2:RELEASE_3_23")).toEqual({
       registry: "ghcr.io/biocpkgcontainers",
-      repository: "biocpkg-deseq2",
+      repository: "deseq2",
       tag: "RELEASE_3_23",
     });
-    expect(splitRef("ghcr.io/biocpkgcontainers/biocpkg-deseq2")).toBeNull();
+    expect(splitRef("ghcr.io/biocpkgcontainers/deseq2")).toBeNull();
   });
 });
 
@@ -67,16 +67,16 @@ describe("pull commands", () => {
     expect(pullCommand("ghcr.io/biocpkgcontainers/biocpkg-combo-0123456789abcdef:release")).toBe(
       "docker pull ghcr.io/biocpkgcontainers/biocpkg-combo-0123456789abcdef:release",
     );
-    expect(pullCommand("localhost:5000/team/biocpkg-limma:devel")).toBe("docker pull localhost:5000/team/biocpkg-limma:devel");
+    expect(pullCommand("localhost:5000/team/limma:devel")).toBe("docker pull localhost:5000/team/limma:devel");
   });
 
   it.each([
-    "ghcr.io/o/biocpkg-deseq2:release; rm -rf ~",
-    "ghcr.io/o/biocpkg-deseq2:release && curl x",
+    "ghcr.io/o/deseq2:release; rm -rf ~",
+    "ghcr.io/o/deseq2:release && curl x",
     "ghcr.io/o/BIOCPKG:release",
-    "ghcr.io/o/biocpkg-deseq2",
-    "ghcr.io/o/biocpkg-deseq2:$(id)",
-    "ghcr.io/o/biocpkg-deseq2:release\n",
+    "ghcr.io/o/deseq2",
+    "ghcr.io/o/deseq2:$(id)",
+    "ghcr.io/o/deseq2:release\n",
     "",
   ])("refuses %j", (ref) => {
     expect(pullCommand(ref)).toBeNull();

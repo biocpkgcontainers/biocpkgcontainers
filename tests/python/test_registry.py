@@ -15,8 +15,8 @@ sys.path.insert(0, str(REPO / "scripts"))
 from bpc import registry  # noqa: E402
 from bpc.registry import Registry, RegistryError  # noqa: E402
 
-REF = "ghcr.io/acme/biocpkg-deseq2:RELEASE_3_23"
-NAME = "acme/biocpkg-deseq2"
+REF = "ghcr.io/acme/deseq2:RELEASE_3_23"
+NAME = "acme/deseq2"
 V2 = f"https://ghcr.io/v2/{NAME}"
 
 
@@ -112,9 +112,9 @@ class ParseTest(unittest.TestCase):
                 registry.parse_ref(ref)
 
     def test_parse_repository(self):
-        self.assertEqual(registry.parse_repository("ghcr.io/acme/biocpkg-deseq2"), NAME)
+        self.assertEqual(registry.parse_repository("ghcr.io/acme/deseq2"), NAME)
         with self.assertRaises(ValueError):
-            registry.parse_repository("ghcr.io/acme/biocpkg-deseq2:release")
+            registry.parse_repository("ghcr.io/acme/deseq2:release")
 
 
 class TokenTest(unittest.TestCase):
@@ -167,7 +167,7 @@ class TokenTest(unittest.TestCase):
         client = Registry(urlopen=fake)
         self.assertIsNone(client.index_digest(REF))
         self.assertIsNone(client.labels(REF))
-        self.assertEqual(client.tags("ghcr.io/acme/biocpkg-deseq2"), [])
+        self.assertEqual(client.tags("ghcr.io/acme/deseq2"), [])
 
 
 class IndexDigestTest(unittest.TestCase):
@@ -247,11 +247,11 @@ class LabelsTest(unittest.TestCase):
         serve_token(fake)
         serve_image(fake, {"org.biocpkgcontainers.fingerprint": "f" * 64})
         serve_image(fake, {"other": "x"}, tag="release")
-        refs = [REF, "ghcr.io/acme/biocpkg-deseq2:release", "ghcr.io/acme/biocpkg-deseq2:devel", REF]
+        refs = [REF, "ghcr.io/acme/deseq2:release", "ghcr.io/acme/deseq2:devel", REF]
         self.assertEqual(Registry(urlopen=fake).fingerprints(refs, workers=4), {
             REF: "f" * 64,
-            "ghcr.io/acme/biocpkg-deseq2:release": None,
-            "ghcr.io/acme/biocpkg-deseq2:devel": None,
+            "ghcr.io/acme/deseq2:release": None,
+            "ghcr.io/acme/deseq2:devel": None,
         })
 
 
@@ -260,28 +260,28 @@ class LabelsTest(unittest.TestCase):
         serve_token(fake)
         serve_image(fake, {"org.biocpkgcontainers.fingerprint": "f" * 64})
         fake.add("GET", f"{V2}/manifests/release", 503)
-        refs = [REF, "ghcr.io/acme/biocpkg-deseq2:release"]
+        refs = [REF, "ghcr.io/acme/deseq2:release"]
         reg = Registry(urlopen=fake, sleep=lambda seconds: None)
         with self.assertRaises(RegistryError):
             reg.fingerprints(refs)
         errors = {}
         self.assertEqual(reg.fingerprints(refs, errors=errors), {REF: "f" * 64})
-        self.assertEqual(list(errors), ["ghcr.io/acme/biocpkg-deseq2:release"])
-        self.assertIn("503", errors["ghcr.io/acme/biocpkg-deseq2:release"])
+        self.assertEqual(list(errors), ["ghcr.io/acme/deseq2:release"])
+        self.assertIn("503", errors["ghcr.io/acme/deseq2:release"])
 
 
 class VisibilityTest(unittest.TestCase):
     def test_public(self):
         fake = FakeUrlopen()
         serve_token(fake)
-        self.assertTrue(Registry("secret", urlopen=fake).is_public("ghcr.io/acme/biocpkg-deseq2"))
+        self.assertTrue(Registry("secret", urlopen=fake).is_public("ghcr.io/acme/deseq2"))
         self.assertIsNone(fake.requests[0].get_header("Authorization"))
         self.assertNotIn("Authorization", fake.requests[0].unredirected_hdrs)
 
     def test_private(self):
         fake = FakeUrlopen()
         serve_token(fake, status=403)
-        self.assertFalse(Registry(urlopen=fake).is_public("ghcr.io/acme/biocpkg-deseq2"))
+        self.assertFalse(Registry(urlopen=fake).is_public("ghcr.io/acme/deseq2"))
 
 
 class TagsTest(unittest.TestCase):
@@ -291,13 +291,13 @@ class TagsTest(unittest.TestCase):
         fake.add("GET", f"{V2}/tags/list", body=as_bytes({"name": NAME, "tags": ["a", "b"]}),
                  headers={"Link": f'</v2/{NAME}/tags/list?last=b&n=1000>; rel="next"'})
         fake.add("GET", f"{V2}/tags/list", body=as_bytes({"name": NAME, "tags": ["c"]}))
-        self.assertEqual(Registry(urlopen=fake).tags("ghcr.io/acme/biocpkg-deseq2"), ["a", "b", "c"])
+        self.assertEqual(Registry(urlopen=fake).tags("ghcr.io/acme/deseq2"), ["a", "b", "c"])
         self.assertIn("last=b", fake.requests[-1].full_url)
 
     def test_absent_repository(self):
         fake = FakeUrlopen()
         serve_token(fake)
-        self.assertEqual(Registry(urlopen=fake).tags("ghcr.io/acme/biocpkg-deseq2"), [])
+        self.assertEqual(Registry(urlopen=fake).tags("ghcr.io/acme/deseq2"), [])
 
     def test_foreign_link_is_rejected(self):
         fake = FakeUrlopen()
@@ -305,7 +305,7 @@ class TagsTest(unittest.TestCase):
         fake.add("GET", f"{V2}/tags/list", body=as_bytes({"tags": ["a"]}),
                  headers={"Link": '<https://example.com/v2/x/tags/list?last=a>; rel="next"'})
         with self.assertRaises(RegistryError):
-            Registry(urlopen=fake).tags("ghcr.io/acme/biocpkg-deseq2")
+            Registry(urlopen=fake).tags("ghcr.io/acme/deseq2")
 
 
 class RetryTest(unittest.TestCase):

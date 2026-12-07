@@ -13,11 +13,11 @@
     "state_branch": "build-state"
   },
   "registry": "ghcr.io",
-  "staging": "staging",
+  "staging": "build-staging",
   "images": {
     "package": {
-      "bioconductor": "biocpkg-{lid}",
-      "bioc2u": "biocpkg-bioc2u-{lid}"
+      "bioconductor": "{lid}",
+      "bioc2u": "bioc2u-{lid}"
     },
     "combo": {
       "bioconductor": "biocpkg-combo-{lid}",

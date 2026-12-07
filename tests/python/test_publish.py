@@ -16,9 +16,9 @@ from bpc import spec  # noqa: E402
 from bpc.fingerprint import LABEL  # noqa: E402
 
 DIGEST = "sha256:" + "d" * 64
-STAGE = "ghcr.io/biocpkgcontainers/staging:release-bioconductor-package-dnacopy"
-REFS = ["ghcr.io/biocpkgcontainers/biocpkg-dnacopy:RELEASE_3_24",
-        "ghcr.io/biocpkgcontainers/biocpkg-dnacopy:release"]
+STAGE = "ghcr.io/biocpkgcontainers/build-staging:release-bioconductor-package-dnacopy"
+REFS = ["ghcr.io/biocpkgcontainers/dnacopy:RELEASE_3_24",
+        "ghcr.io/biocpkgcontainers/dnacopy:release"]
 NEW = "a" * 64
 OLD = "b" * 64
 
@@ -29,7 +29,7 @@ def make_batch(**item_overrides):
             "spec": spec.package_spec("DNAcopy"), "planned_fingerprint": NEW}
     item.update(item_overrides)
     combo = {"key": "package:limma", "kind": "package", "id": "limma",
-             "refs": ["ghcr.io/biocpkgcontainers/biocpkg-limma:release"],
+             "refs": ["ghcr.io/biocpkgcontainers/limma:release"],
              "source": "https://github.com/biocpkgcontainers/biocpkgcontainers",
              "spec": spec.package_spec("limma"), "planned_fingerprint": NEW}
     return {"target": "release/bioconductor", "branch": "release", "bioc_branch": "RELEASE_3_24",
@@ -93,7 +93,7 @@ class PublishTest(unittest.TestCase):
         self.assertEqual(run.commands, [[
             "oras", "cp", "--from-registry-config", str(self.tmp / "auth.json"),
             "--to-registry-config", str(self.tmp / "auth.json"), STAGE,
-            "ghcr.io/biocpkgcontainers/biocpkg-dnacopy:RELEASE_3_24,release"]])
+            "ghcr.io/biocpkgcontainers/dnacopy:RELEASE_3_24,release"]])
         self.assertIn("published", self.summary)
 
     def test_staged_status_is_published_too(self):
@@ -143,8 +143,8 @@ class PublishTest(unittest.TestCase):
         self.assertIn("::error::package:DNAcopy", self.stdout)
 
     def test_references_outside_the_owner_are_refused(self):
-        batch = make_batch(stage="ghcr.io/biocpkgcontainers/staging:x")
-        batch["items"][0]["refs"] = ["ghcr.io/other/biocpkg-dnacopy:release"]
+        batch = make_batch(stage="ghcr.io/biocpkgcontainers/build-staging:x")
+        batch["items"][0]["refs"] = ["ghcr.io/other/dnacopy:release"]
         run = FakeRun()
         code, outcomes = self.run_publish(batch, [result()], FakeRegistry({}), run)
         self.assertEqual(code, 1)

@@ -23,7 +23,7 @@ COMBO_SPEC = spec.normalize({"schema": 1, "packages": [
     {"name": "limma", "deps": True, "suggests": False},
     {"name": "DESeq2", "deps": True, "suggests": False}]})
 COMBO_ID = spec.combo_id(COMBO_SPEC)
-PACKAGE_REFS = ["ghcr.io/acme/biocpkg-deseq2:RELEASE_3_23", "ghcr.io/acme/biocpkg-deseq2:release"]
+PACKAGE_REFS = ["ghcr.io/acme/deseq2:RELEASE_3_23", "ghcr.io/acme/deseq2:release"]
 COMBO_REFS = [f"ghcr.io/acme/biocpkg-combo-{COMBO_ID}:RELEASE_3_23",
               f"ghcr.io/acme/biocpkg-combo-{COMBO_ID}:release",
               "ghcr.io/acme/biocpkg-combo-my-combo:RELEASE_3_23",
@@ -33,7 +33,7 @@ LOCK = [
     {"package": "DESeq2", "version": "1.50.0", "repo": "BioCsoft", "needs_compilation": True},
 ]
 PACKAGE_SOURCE = "https://github.com/acme/DESeq2"
-STAGE = "ghcr.io/acme/staging:release-bioconductor-package-deseq2"
+STAGE = "ghcr.io/acme/build-staging:release-bioconductor-package-deseq2"
 BUILDER_SOURCE = "https://github.com/acme/biocpkgcontainers"
 
 
@@ -191,7 +191,7 @@ class BuildBatchTest(unittest.TestCase):
         self.assertEqual(len(docker.commands("run")), 1)
         self.assertEqual([c[1] for c in docker.commands("push")],
                          list(reversed(PACKAGE_REFS)) + list(reversed(COMBO_REFS)))
-        self.assertEqual(registry.probed, ["ghcr.io/acme/biocpkg-deseq2",
+        self.assertEqual(registry.probed, ["ghcr.io/acme/deseq2",
                                            "ghcr.io/acme/biocpkg-combo-my-combo",
                                            f"ghcr.io/acme/biocpkg-combo-{COMBO_ID}"])
         self.assertEqual(registry.queried, [PACKAGE_REFS[0], COMBO_REFS[0]])
@@ -468,10 +468,10 @@ class BuildBatchTest(unittest.TestCase):
         self.assertEqual(registry.probed, [])
 
     def test_private_repository_warns_once(self):
-        registry = FakeRegistry(private={"ghcr.io/acme/biocpkg-deseq2"})
+        registry = FakeRegistry(private={"ghcr.io/acme/deseq2"})
         self.run_batch(FakeDocker(locks()), registry, "--push")
-        self.assertEqual(self.stdout.count("::warning::ghcr.io/acme/biocpkg-deseq2 is not public"), 1)
-        self.assertEqual(registry.probed.count("ghcr.io/acme/biocpkg-deseq2"), 1)
+        self.assertEqual(self.stdout.count("::warning::ghcr.io/acme/deseq2 is not public"), 1)
+        self.assertEqual(registry.probed.count("ghcr.io/acme/deseq2"), 1)
 
     def test_resolver_failure_fails_every_item(self):
         docker = FakeDocker(locks(), resolve_status=1)
@@ -530,8 +530,8 @@ class BatchValidationTest(unittest.TestCase):
             lambda b: b["items"][1].update(id="0" * 16),
             lambda b: b["items"][0].update(refs=[]),
             lambda b: b["items"][0].update(refs=[PACKAGE_REFS[0], PACKAGE_REFS[0]]),
-            lambda b: b["items"][0].update(refs=["ghcr.io/acme/biocpkg-deseq2@" + DIGEST]),
-            lambda b: b["items"][0].update(refs=["ghcr.io/acme/biocpkg-deseq2:release --push"]),
+            lambda b: b["items"][0].update(refs=["ghcr.io/acme/deseq2@" + DIGEST]),
+            lambda b: b["items"][0].update(refs=["ghcr.io/acme/deseq2:release --push"]),
             lambda b: b["items"][0].update(planned_fingerprint="xyz"),
         ]
         for i, mutate in enumerate(cases):

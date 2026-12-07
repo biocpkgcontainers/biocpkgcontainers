@@ -299,8 +299,8 @@ class PlanToBuildTest(unittest.TestCase):
         self.assertEqual(set(items), {"package:DESeq2", "package:limma", "package:S4Vectors",
                                       f"combo:{COMBO_ID}"})
         self.assertEqual(items["package:DESeq2"]["refs"], [
-            "ghcr.io/acme/biocpkg-bioc2u-deseq2:RELEASE_3_23",
-            "ghcr.io/acme/biocpkg-bioc2u-deseq2:release"])
+            "ghcr.io/acme/bioc2u-deseq2:RELEASE_3_23",
+            "ghcr.io/acme/bioc2u-deseq2:release"])
         self.assertEqual(items[f"combo:{COMBO_ID}"]["refs"], [
             f"ghcr.io/acme/biocpkg-combo-bioc2u-{COMBO_ID}:RELEASE_3_23",
             f"ghcr.io/acme/biocpkg-combo-bioc2u-{COMBO_ID}:release",
@@ -309,7 +309,7 @@ class PlanToBuildTest(unittest.TestCase):
         devel = self.read(out / "batches" / f"{self.batch_number(out, 'devel/bioconductor')}.json")
         self.assertEqual(devel["bioc_branch"], "devel")
         self.assertEqual({tuple(i["refs"]) for i in devel["items"] if i["id"] == "limma"},
-                         {("ghcr.io/acme/biocpkg-limma:devel",)})
+                         {("ghcr.io/acme/limma:devel",)})
 
     def test_builder_builds_what_was_planned(self):
         out = self.run_plan("plan")

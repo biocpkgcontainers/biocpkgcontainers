@@ -18,13 +18,13 @@ class NamingTest(unittest.TestCase):
 
     def test_package_repositories_are_lowercased(self):
         self.assertEqual(naming.repository(self.config, "acme", "package", "bioconductor", "DESeq2"),
-                         "ghcr.io/acme/biocpkg-deseq2")
+                         "ghcr.io/acme/deseq2")
         self.assertEqual(naming.repository(self.config, "acme", "package", "bioc2u", "DESeq2"),
-                         "ghcr.io/acme/biocpkg-bioc2u-deseq2")
+                         "ghcr.io/acme/bioc2u-deseq2")
 
     def test_dotted_package_name(self):
         self.assertEqual(naming.repository_name(self.config, "package", "bioconductor", "data.table"),
-                         "biocpkg-data.table")
+                         "data.table")
 
     def test_combo_repositories(self):
         self.assertEqual(naming.repository_name(self.config, "combo", "bioconductor", "434da92b86a4178f"),
@@ -35,7 +35,7 @@ class NamingTest(unittest.TestCase):
     def test_release_tags(self):
         self.assertEqual(naming.tags(self.config, RELEASE), ["RELEASE_3_23", "release"])
         self.assertEqual(naming.refs(self.config, "acme", "package", "bioconductor", "limma", RELEASE),
-                         ["ghcr.io/acme/biocpkg-limma:RELEASE_3_23", "ghcr.io/acme/biocpkg-limma:release"])
+                         ["ghcr.io/acme/limma:RELEASE_3_23", "ghcr.io/acme/limma:release"])
 
     def test_devel_tags(self):
         self.assertEqual(naming.tags(self.config, DEVEL), ["devel"])
@@ -74,7 +74,7 @@ class StageRefTest(unittest.TestCase):
     def test_stage_ref(self):
         cfg = config.load()
         self.assertEqual(naming.stage_ref(cfg, "acme", "package", "bioc2u", "DESeq2", {"branch": "release"}),
-                         "ghcr.io/acme/staging:release-bioc2u-package-deseq2")
+                         "ghcr.io/acme/build-staging:release-bioc2u-package-deseq2")
         with self.assertRaises(naming.NamingError):
             naming.stage_ref(cfg, "Acme", "package", "bioc2u", "DESeq2", {"branch": "release"})
         with self.assertRaises(naming.NamingError):

@@ -194,9 +194,9 @@ class EndToEndTest(PlanTestCase):
     def setUp(self):
         super().setUp()
         self.existing = {
-            "ghcr.io/acme/biocpkg-deseq2:RELEASE_3_23":
+            "ghcr.io/acme/deseq2:RELEASE_3_23":
                 self.expected_fingerprint(RELEASE_BASE, spec.package_spec("DESeq2"), ["DESeq2"]),
-            "ghcr.io/acme/biocpkg-limma:RELEASE_3_23": "0" * 64,
+            "ghcr.io/acme/limma:RELEASE_3_23": "0" * 64,
         }
         self.assertEqual(self.run_plan(), 0, self.stderr)
 
@@ -208,8 +208,8 @@ class EndToEndTest(PlanTestCase):
         self.assertIn(("release/bioc2u", "package:DESeq2"), planned)
 
     def test_registry_is_queried_with_the_first_ref(self):
-        self.assertIn("ghcr.io/acme/biocpkg-deseq2:RELEASE_3_23", self.registry.queried)
-        self.assertNotIn("ghcr.io/acme/biocpkg-deseq2:release", self.registry.queried)
+        self.assertIn("ghcr.io/acme/deseq2:RELEASE_3_23", self.registry.queried)
+        self.assertNotIn("ghcr.io/acme/deseq2:release", self.registry.queried)
 
     def test_unresolved_items_are_reported_not_planned(self):
         self.assertFalse([k for k in self.planned() if k[1] == "package:Broken"])
@@ -237,8 +237,8 @@ class EndToEndTest(PlanTestCase):
         item = next(i for i in batch["items"] if i["key"] == "package:DESeq2")
         self.assertEqual(item["kind"], "package")
         self.assertEqual(item["id"], "DESeq2")
-        self.assertEqual(item["refs"], ["ghcr.io/acme/biocpkg-bioc2u-deseq2:RELEASE_3_23",
-                                        "ghcr.io/acme/biocpkg-bioc2u-deseq2:release"])
+        self.assertEqual(item["refs"], ["ghcr.io/acme/bioc2u-deseq2:RELEASE_3_23",
+                                        "ghcr.io/acme/bioc2u-deseq2:release"])
         self.assertEqual(item["spec"], spec.package_spec("DESeq2"))
         self.assertEqual(item["planned_fingerprint"],
                          self.expected_fingerprint(BIOC2U_BASE, spec.package_spec("DESeq2"), ["DESeq2"]))
@@ -256,7 +256,7 @@ class EndToEndTest(PlanTestCase):
         self.assertEqual(deseq2["planned_fingerprint"],
                          self.expected_fingerprint(BIOC2U_BASE, spec.package_spec("DESeq2"), ["DESeq2"],
                                                    "https://github.com/acme/deseq2"))
-        self.assertEqual(deseq2["stage"], "ghcr.io/acme/staging:release-bioc2u-package-deseq2")
+        self.assertEqual(deseq2["stage"], "ghcr.io/acme/build-staging:release-bioc2u-package-deseq2")
         self.assertEqual(planned[("release/bioc2u", "package:limma")]["source"], BUILDER_SOURCE)
         self.assertNotIn("stage", planned[("release/bioc2u", "package:limma")])
         self.assertNotIn("stage", planned[("release/bioconductor", f"combo:{COMBO_ID}")])
@@ -311,7 +311,7 @@ class EndToEndTest(PlanTestCase):
 
 class OptionsTest(PlanTestCase):
     def test_force_plans_current_images(self):
-        self.existing = {"ghcr.io/acme/biocpkg-deseq2:RELEASE_3_23":
+        self.existing = {"ghcr.io/acme/deseq2:RELEASE_3_23":
                          self.expected_fingerprint(RELEASE_BASE, spec.package_spec("DESeq2"), ["DESeq2"])}
         self.assertEqual(self.run_plan("--force"), 0, self.stderr)
         self.assertIn(("release/bioconductor", "package:DESeq2"), self.planned())
@@ -343,7 +343,7 @@ class OptionsTest(PlanTestCase):
         self.assertEqual(self.resolver.pulled, [])
 
     def test_max_jobs_defers_rebuilds_first(self):
-        self.existing = {"ghcr.io/acme/biocpkg-limma:RELEASE_3_23": "0" * 64}
+        self.existing = {"ghcr.io/acme/limma:RELEASE_3_23": "0" * 64}
         code = self.run_plan("--scope", "packages", "--max-items", "1", "--max-jobs", "4")
         self.assertEqual(code, 0, self.stderr)
         data = self.read("plan.json")
@@ -431,14 +431,14 @@ class AliasTest(PlanTestCase):
 
 class RegistryErrorTest(PlanTestCase):
     def test_unreadable_label_plans_the_image(self):
-        self.failing = {"ghcr.io/acme/biocpkg-limma:RELEASE_3_23"}
+        self.failing = {"ghcr.io/acme/limma:RELEASE_3_23"}
         self.assertEqual(self.run_plan(), 0, self.stderr)
         self.assertEqual(self.statuses()["package:limma"], "unknown")
         self.assertIn(("release/bioconductor", "package:limma"), self.planned())
         self.assertIn("cannot read the labels of 1 images", self.stderr)
 
     def test_mostly_unreadable_labels_fail_only_that_target(self):
-        self.failing = {"ghcr.io/acme/biocpkg-limma:RELEASE_3_23", "ghcr.io/acme/biocpkg-deseq2:RELEASE_3_23",
+        self.failing = {"ghcr.io/acme/limma:RELEASE_3_23", "ghcr.io/acme/deseq2:RELEASE_3_23",
                         f"ghcr.io/acme/biocpkg-combo-{COMBO_ID}:RELEASE_3_23"}
         self.assertEqual(self.run_plan(), 0, self.stderr)
         targets = self.targets()
@@ -514,8 +514,8 @@ class OnlyMissingTest(PlanTestCase):
         super().setUp()
         combo = self.expected_fingerprint(RELEASE_BASE, COMBO_SPEC, ["DESeq2", "limma"])
         self.existing = {
-            "ghcr.io/acme/biocpkg-deseq2:RELEASE_3_23": "0" * 64,
-            "ghcr.io/acme/biocpkg-limma:RELEASE_3_23": "0" * 64,
+            "ghcr.io/acme/deseq2:RELEASE_3_23": "0" * 64,
+            "ghcr.io/acme/limma:RELEASE_3_23": "0" * 64,
             f"ghcr.io/acme/biocpkg-combo-{COMBO_ID}:RELEASE_3_23": combo,
         }
 

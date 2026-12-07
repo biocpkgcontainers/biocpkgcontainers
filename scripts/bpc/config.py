@@ -90,12 +90,26 @@ def _images(section):
 
 def _staging(name, images):
     if not isinstance(name, str) or not STAGING_RE.fullmatch(name):
-        raise ConfigError("staging must be a registry repository name such as staging")
+        raise ConfigError("staging must be a registry repository name such as build-staging")
     for kind in KINDS:
         for template in images[kind].values():
             prefix, _, suffix = template.partition("{lid}")
-            if name.startswith(prefix) and name.endswith(suffix):
-                raise ConfigError(f"staging {name!r} can collide with image template {template!r}")
+            if len(name) > len(prefix) + len(suffix) and name.startswith(prefix) and name.endswith(suffix):
+                if _possible_id(kind, name[len(prefix):len(name) - len(suffix)]):
+                    raise ConfigError(f"staging {name!r} can collide with image template {template!r}")
+
+
+def _possible_id(kind, lid):
+    """Whether some package name or combo id lowercases to lid."""
+    if kind == "package":
+        return 2 <= len(lid) <= 64 and spec.NAME_RE.fullmatch(lid) is not None
+    if spec.ID_RE.fullmatch(lid):
+        return True
+    try:
+        spec.validate_alias(lid)
+    except spec.SpecError:
+        return False
+    return True
 
 
 def _tags(section):

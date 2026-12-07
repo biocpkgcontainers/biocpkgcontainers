@@ -52,10 +52,13 @@ class ValidateTest(unittest.TestCase):
     def test_staging(self):
         self.assertInvalid(lambda c: c.pop("staging"))
         self.assertInvalid(lambda c: c.update(staging="Staging"))
-        self.assertInvalid(lambda c: c.update(staging="biocpkg-staging"))
+        self.assertInvalid(lambda c: c.update(staging="staging"))
+        self.assertInvalid(lambda c: c.update(staging="bioc2u-deseq2"))
+        self.assertInvalid(lambda c: c.update(staging="biocpkg-combo-shared"))
+        self.assertInvalid(lambda c: c.update(staging="biocpkg-combo-0123456789abcdef"))
 
     def test_duplicate_templates(self):
-        self.assertInvalid(lambda c: c["images"]["combo"].update(bioconductor="biocpkg-{lid}"))
+        self.assertInvalid(lambda c: c["images"]["combo"].update(bioconductor="{lid}"))
 
     def test_missing_variant(self):
         self.assertInvalid(lambda c: c["images"]["combo"].pop("bioc2u"))
