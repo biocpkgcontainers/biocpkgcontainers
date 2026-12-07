@@ -142,7 +142,9 @@ package's dependencies.
 The `mirror.yml` workflow runs hourly at minute 47. A new repository gets every
 branch of its package; after that, `devel` and the `RELEASE_<x>_<y>` branches
 are updated when they change upstream, including history rewrites. At most 400
-repositories (`max_create`) are created per run; the rest wait for the next one.
+repositories (`max_create`) are created per round. When GitHub's content limit
+stops creation, the run starts another round an hour later, for up to four
+hours; the rest wait for the next run.
 
 ## Rebuilds
 

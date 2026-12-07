@@ -45,19 +45,37 @@ jobs:
             echo "::error::the MIRROR_TOKEN secret is empty or not set"
             exit 1
           fi
-          args=(--packages "$PACKAGES" --max-create "$MAX_CREATE" --out mirror.json)
+          args=(--packages "$PACKAGES" --max-create "$MAX_CREATE")
           if [[ "$DRY_RUN" == "true" ]]; then
             args+=(--dry-run)
           fi
-          python3 scripts/mirror.py "${args[@]}" > summary.md
-          cat summary.md >> "$GITHUB_STEP_SUMMARY"
+          # Creation stops at GitHub's hourly content limit; later rounds start once the window has passed.
+          deadline=$((SECONDS + 240 * 60))
+          round=1
+          while :; do
+            start=$SECONDS
+            python3 scripts/mirror.py "${args[@]}" --out "mirror-$round.json" > summary.md
+            { echo "## Round $round"; cat summary.md; } >> "$GITHUB_STEP_SUMMARY"
+            if ! jq -e '(.stopped // "" | startswith("rate limited")) and (.deferred | length > 0)' \
+                "mirror-$round.json" > /dev/null; then
+              break
+            fi
+            next=$((start + 65 * 60))
+            if (( next > deadline )); then
+              break
+            fi
+            if (( next > SECONDS )); then
+              sleep $((next - SECONDS))
+            fi
+            round=$((round + 1))
+          done
 
       - name: Upload the summary
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: mirror
-          path: mirror.json
+          path: mirror-*.json
           if-no-files-found: warn
           retention-days: 14
           overwrite: true
