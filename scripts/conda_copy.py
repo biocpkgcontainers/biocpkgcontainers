@@ -139,14 +139,23 @@ class Copier:
             outcome["copied"] = [f"{name}:{tag}" for name, tag, *_ in todo]
             outcome["dry_run"] = True
             return outcome
+        # GHCR denies concurrent pushes that would create the same package, so the files of
+        # one package are pushed one after another.
+        by_package = {}
+        for entry in todo:
+            by_package.setdefault(entry[0], []).append(entry)
         with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
-            for (name, tag, *_), error in zip(todo, pool.map(self._copy_one, todo)):
-                if error is None:
-                    outcome["copied"].append(f"{name}:{tag}")
-                else:
-                    outcome["failed"].append({"file": f"{name}:{tag}", "error": error})
-                    print(annotation("warning", f"{name}:{tag}: {error}"), flush=True)
+            for entries, errors in zip(by_package.values(), pool.map(self._copy_package, by_package.values())):
+                for (name, tag, *_), error in zip(entries, errors):
+                    if error is None:
+                        outcome["copied"].append(f"{name}:{tag}")
+                    else:
+                        outcome["failed"].append({"file": f"{name}:{tag}", "error": error})
+                        print(annotation("warning", f"{name}:{tag}: {error}"), flush=True)
         return outcome
+
+    def _copy_package(self, entries):
+        return [self._copy_one(entry) for entry in entries]
 
     def _destination(self, name):
         return f"ghcr.io/{self.owner}/{name}"

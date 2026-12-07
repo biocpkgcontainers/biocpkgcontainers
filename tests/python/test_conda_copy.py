@@ -3,6 +3,8 @@ import json
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -126,6 +128,31 @@ class CondaCopyTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual([f["file"] for f in outcome["failed"]], [f"bioconductor-dnacopy:{DNACOPY_MAC}"])
         self.assertIn("::warning::", self.stdout)
+
+    def test_files_of_one_package_are_never_pushed_concurrently(self):
+        oras = self.oras()
+        lock, in_flight, overlaps = threading.Lock(), set(), []
+        fake = oras.__call__
+
+        def run(command, cwd=None, **kwargs):
+            if command[1] != "push":
+                return fake(command, cwd=cwd, **kwargs)
+            destination = command[command.index("v1.0") + 1].rsplit(":", 1)[0]
+            with lock:
+                if destination in in_flight:
+                    overlaps.append(destination)
+                in_flight.add(destination)
+            time.sleep(0.05)
+            try:
+                return fake(command, cwd=cwd, **kwargs)
+            finally:
+                with lock:
+                    in_flight.discard(destination)
+
+        code, outcome = self.run_copy(run, "--workers", "8")
+        self.assertEqual(code, 0)
+        self.assertEqual(len(outcome["copied"]), 2)
+        self.assertEqual(overlaps, [])
 
     def test_invalid_source_and_packages_are_configuration_errors(self):
         code, _ = self.run_copy(self.oras(), "--packages", "DNAcopy")
