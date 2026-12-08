@@ -97,6 +97,7 @@ class Package:
     new: bool = False
     branches: list = field(default_factory=list)
     remove: list = field(default_factory=list)
+    refused: dict = field(default_factory=dict)
 
 
 def main(argv=None, *, urlopen=urllib.request.urlopen, runner=None, sleep=time.sleep, clock=time.time):
@@ -336,6 +337,7 @@ class Mirror:
         self.current = 0
         self.skipped = {}
         self.failed = {}
+        self.refused = {}
         self.deferred = []
 
     def run(self, packages, repos):
@@ -401,9 +403,14 @@ class Mirror:
                 self.fail(pkg, f"push failed: {error}")
                 continue
             branches = mirrored_branches(pkg.upstream_heads) if pkg.new else pkg.branches
-            self.synced[pkg.name] = branches
-            log(f"{'would push' if self.dry_run else 'pushed'} {self.owner}/{pkg.repo}: "
-                + ", ".join(branches))
+            branches = [b for b in branches if b not in pkg.refused]
+            if pkg.refused:
+                self.refused[pkg.name] = pkg.refused
+                warn(f"{pkg.name}: GitHub refused {', '.join(sorted(pkg.refused))}")
+            if branches:
+                self.synced[pkg.name] = branches
+                log(f"{'would push' if self.dry_run else 'pushed'} {self.owner}/{pkg.repo}: "
+                    + ", ".join(branches))
             if pkg.new or pkg.default_branch != DEFAULT_BRANCH:
                 to_fix.append(pkg)
         for pkg in to_fix:
@@ -518,11 +525,14 @@ class Mirror:
         return response
 
     def push(self, pkg):
-        """Copies the package's branches from upstream; returns an error message or None."""
+        """Copies the package's branches from upstream; returns an error message or None.
+
+        Branches other than devel that GitHub refuses are left out and recorded in pkg.refused.
+        """
         if self.dry_run:
             return None
         branches = mirrored_branches(pkg.upstream_heads) if pkg.new else pkg.branches
-        refspecs = [f"+refs/heads/{b}:refs/heads/{b}" for b in branches]
+        refspecs = [_refspec(b) for b in branches]
         deletions = [f":refs/heads/{b}" for b in pkg.remove]
         url = self.repo_url(pkg.repo)
         try:
@@ -532,11 +542,29 @@ class Mirror:
                 if refspecs:
                     self.git("fetch", ["--no-tags", "--quiet", pkg.upstream, *refspecs], cwd=workdir,
                              timeout=TRANSFER_TIMEOUT)
-                self.git("push", ["--quiet", "--atomic", url, *refspecs, *deletions], cwd=workdir,
-                         timeout=TRANSFER_TIMEOUT, auth=True)
+                try:
+                    self._push(workdir, url, [*refspecs, *deletions], atomic=True)
+                except GitError:
+                    if len(branches) < 2:
+                        raise
+                    # One refused branch (a secret or a file over 100 MB in its history) fails the
+                    # atomic push, so the branches are pushed one at a time, devel first.
+                    for branch in sorted(branches, key=lambda b: b != DEFAULT_BRANCH):
+                        try:
+                            self._push(workdir, url, [_refspec(branch)])
+                        except GitError as exc:
+                            if branch == DEFAULT_BRANCH:
+                                raise
+                            pkg.refused[branch] = str(exc)
+                    if deletions:
+                        self._push(workdir, url, deletions)
         except (GitError, MirrorError, OSError) as exc:
             return str(exc)
         return None
+
+    def _push(self, workdir, url, refspecs, atomic=False):
+        options = ["--quiet", "--atomic"] if atomic else ["--quiet"]
+        self.git("push", [*options, url, *refspecs], cwd=workdir, timeout=TRANSFER_TIMEOUT, auth=True)
 
     def git(self, command, args, *, cwd=None, timeout, auth=False):
         if auth and self.auth is None:
@@ -599,6 +627,7 @@ class Mirror:
             "current": self.current,
             "skipped": ordered(self.skipped),
             "failed": ordered(self.failed),
+            "refused": ordered(self.refused),
             "deferred": sorted(self.deferred, key=str.lower),
             "stopped": self.stopped,
         }
@@ -612,6 +641,10 @@ def mirrored_branches(upstream):
 def changed_branches(upstream, mirrored):
     """devel and RELEASE_<x>_<y> branches whose upstream head is missing or different."""
     return sorted(b for b, sha in upstream.items() if SYNCED_RE.fullmatch(b) and mirrored.get(b) != sha)
+
+
+def _refspec(branch):
+    return f"+refs/heads/{branch}:refs/heads/{branch}"
 
 
 def description(name):
@@ -678,6 +711,8 @@ def render(summary):
     if notes:
         lines += ["", *notes]
     lines += _table("Failed", ("repository", "error"), summary["failed"].items())
+    lines += _table("Branches refused by GitHub", ("repository", "branches", "first reason"),
+                    ((n, ", ".join(sorted(r)), r[min(r)]) for n, r in summary["refused"].items()))
     lines += _table("Skipped", ("repository", "reason"), summary["skipped"].items())
     lines += _table("Created", ("repository",), ((n,) for n in summary["created"]))
     lines += _table("Synced", ("repository", "branches"),

@@ -144,7 +144,9 @@ branch of its package; after that, `devel` and the `RELEASE_<x>_<y>` branches
 are updated when they change upstream, including history rewrites. At most 400
 repositories (`max_create`) are created per round. When GitHub's content limit
 stops creation, the run starts another round an hour later, for up to four
-hours; the rest wait for the next run.
+hours; the rest wait for the next run. A branch GitHub refuses, because its
+history holds a detected secret or a file over 100 MB, is left out and listed
+in the run summary; a package whose `devel` branch is refused gets no copy.
 
 ## Rebuilds
 

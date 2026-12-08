@@ -130,6 +130,7 @@ class FakeGit:
         self.events = events
         self.calls = []
         self.failures = {}
+        self.refused = {}
 
     def __call__(self, argv, env, timeout):
         self.calls.append((list(argv), dict(env)))
@@ -138,6 +139,11 @@ class FakeGit:
         self.events.append(("git", command, url))
         if (command, url) in self.failures:
             return types.SimpleNamespace(returncode=1, stdout="", stderr=self.failures[(command, url)])
+        if command == "push":
+            branches = [a.split(":")[0].removeprefix("+refs/heads/") for a in rest if a.startswith("+refs/")]
+            refused = [b for b in branches if (url, b) in self.refused]
+            if refused:
+                return types.SimpleNamespace(returncode=1, stdout="", stderr=self.refused[(url, refused[0])])
         if command == "ls-remote":
             heads = self.heads.get(url)
             if heads is None:
@@ -462,6 +468,41 @@ class SyncTest(MirrorTestCase):
         self.assertIn("push declined", error)
         self.assertIn("failed to push some refs", error)
 
+    def test_refused_branches_are_pushed_without_the_others(self):
+        url = f"https://github.com/{OWNER}/limma.git"
+        self.git.refused[(url, "RELEASE_3_22")] = (
+            "remote: error: GH013: Repository rule violations found for refs/heads/RELEASE_3_22.\n"
+            "error: failed to push some refs\n")
+        self.assertEqual(self.run_mirror(actions="true"), 0)
+        pushes = [argv for argv, _ in self.git.commands("push") if url in argv]
+        self.assertEqual(len(pushes), 4)
+        self.assertIn("--atomic", pushes[0])
+        self.assertFalse([p for p in pushes[1:] if "--atomic" in p])
+        self.assertEqual([p[-1] for p in pushes[1:]],
+                         [f"+refs/heads/{b}:refs/heads/{b}" for b in ("devel", "RELEASE_3_22", "RELEASE_3_23")])
+        result = self.summary()
+        self.assertEqual(result["synced"]["limma"], ["RELEASE_3_23", "devel"])
+        self.assertIn("GH013", result["refused"]["limma"]["RELEASE_3_22"])
+        self.assertNotIn("limma", result["failed"])
+        self.assertIn("::warning::limma: GitHub refused RELEASE_3_22", self.stderr)
+        self.assertIn(("PATCH", f"{API}/repos/{OWNER}/limma", {"default_branch": "devel"}), self.http.writes())
+        self.assertIn("### Branches refused by GitHub", self.stdout)
+        self.assertIn("| limma | RELEASE_3_22 |", self.stdout)
+
+    def test_refused_devel_fails_the_push(self):
+        url = f"https://github.com/{OWNER}/limma.git"
+        self.git.refused[(url, "devel")] = "remote: error: GH013: Repository rule violations found\n"
+        self.assertEqual(self.run_mirror(actions="true"), 0)
+        pushes = [argv for argv, _ in self.git.commands("push") if url in argv]
+        self.assertEqual(len(pushes), 2)
+        result = self.summary()
+        self.assertIn("GH013", result["failed"]["limma"])
+        self.assertNotIn("limma", result["synced"])
+        self.assertNotIn("limma", result["refused"])
+        self.assertNotIn(("PATCH", f"{API}/repos/{OWNER}/limma", {"default_branch": "devel"}),
+                         self.http.writes())
+
+
 class SecretTest(MirrorTestCase):
     def test_token_never_in_arguments_or_output(self):
         self.git.failures[("push", f"https://github.com/{OWNER}/limma.git")] = \
@@ -521,7 +562,7 @@ class SummaryTest(MirrorTestCase):
         self.assertEqual(self.run_mirror(), 0)
         result = self.summary()
         self.assertEqual(set(result), {"owner", "dry_run", "packages", "created", "synced", "current",
-                                       "skipped", "failed", "deferred", "stopped"})
+                                       "skipped", "failed", "refused", "deferred", "stopped"})
         self.assertEqual(result["owner"], OWNER)
         self.assertEqual(result["packages"], 8)
         self.assertEqual(result["failed"], {})
