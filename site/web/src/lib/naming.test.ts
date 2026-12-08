@@ -11,7 +11,7 @@ describe("tags", () => {
   });
 
   it("lists the tags pushed for each branch", () => {
-    expect(tagsFor("release", "3.23")).toEqual(["RELEASE_3_23", "release"]);
+    expect(tagsFor("release", "3.23")).toEqual(["3.23", "RELEASE_3_23", "release"]);
     expect(tagsFor("devel", "3.24")).toEqual(["devel"]);
   });
 
@@ -32,6 +32,7 @@ describe("image references", () => {
 
   it("builds every reference of a target", () => {
     expect(imageRefs(DEFAULT_NAMING, "package", "bioconductor", "DESeq2", "release", "3.23")).toEqual([
+      "ghcr.io/biocpkgcontainers/deseq2:3.23",
       "ghcr.io/biocpkgcontainers/deseq2:RELEASE_3_23",
       "ghcr.io/biocpkgcontainers/deseq2:release",
     ]);
@@ -88,13 +89,13 @@ describe("reference groups", () => {
   const refs = (repository: string, tags: string[]) => tags.map((tag) => `${REGISTRY}/${repository}:${tag}`);
 
   it("keeps the references of one repository in one group", () => {
-    const own = refs("combo-0123456789abcdef", ["RELEASE_3_23", "release"]);
+    const own = refs("combo-0123456789abcdef", ["3.23", "RELEASE_3_23", "release"]);
     expect(groupRefs(own)).toEqual([{ name: "combo-0123456789abcdef", refs: own }]);
   });
 
   it("names each repository by its id or alias", () => {
-    const own = refs("combo-bioc2u-0123456789abcdef", ["RELEASE_3_23", "release"]);
-    const alias = refs("combo-bioc2u-0123-tools", ["RELEASE_3_23", "release"]);
+    const own = refs("combo-bioc2u-0123456789abcdef", ["3.23", "RELEASE_3_23", "release"]);
+    const alias = refs("combo-bioc2u-0123-tools", ["3.23", "RELEASE_3_23", "release"]);
     expect(groupRefs([...own, ...alias])).toEqual([
       { name: "0123456789abcdef", refs: own },
       { name: "0123-tools", refs: alias },

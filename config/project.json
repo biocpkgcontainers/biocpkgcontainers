@@ -25,7 +25,7 @@
     }
   },
   "tags": {
-    "release": ["{bioc_branch}", "release"],
+    "release": ["{version}", "{bioc_branch}", "release"],
     "devel": ["devel"]
   },
   "bases": {

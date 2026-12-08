@@ -101,8 +101,10 @@ describe("GET /api/combos/<id>", () => {
           available: false,
           created: null,
           refs: [
+            `${REGISTRY}/combo-bioc2u-${ID}:3.23`,
             `${REGISTRY}/combo-bioc2u-${ID}:RELEASE_3_23`,
             `${REGISTRY}/combo-bioc2u-${ID}:release`,
+            `${REGISTRY}/combo-bioc2u-deseq-limma:3.23`,
             `${REGISTRY}/combo-bioc2u-deseq-limma:RELEASE_3_23`,
             `${REGISTRY}/combo-bioc2u-deseq-limma:release`,
           ],
@@ -113,8 +115,10 @@ describe("GET /api/combos/<id>", () => {
           available: false,
           created: null,
           refs: [
+            `${REGISTRY}/combo-${ID}:3.23`,
             `${REGISTRY}/combo-${ID}:RELEASE_3_23`,
             `${REGISTRY}/combo-${ID}:release`,
+            `${REGISTRY}/combo-deseq-limma:3.23`,
             `${REGISTRY}/combo-deseq-limma:RELEASE_3_23`,
             `${REGISTRY}/combo-deseq-limma:release`,
           ],
@@ -165,7 +169,7 @@ describe("GET /api/combos/<id>", () => {
     ]);
     const manifests = ghcrCalls().filter((call) => call.url.pathname !== "/token");
     expect(manifests.map((call) => call.url.pathname).sort()).toEqual([
-      `/v2/${IMAGE}/manifests/RELEASE_3_23`,
+      `/v2/${IMAGE}/manifests/3.23`,
       `/v2/${IMAGE}/manifests/devel`,
     ]);
     for (const call of manifests) {
@@ -185,7 +189,7 @@ describe("GET /api/combos/<id>", () => {
 
   it("reports an image without a creation annotation as available with no creation time", async () => {
     seed();
-    h.upstream.ghcr.set(`${IMAGE}:RELEASE_3_23`, {
+    h.upstream.ghcr.set(`${IMAGE}:3.23`, {
       schemaVersion: 2,
       mediaType: "application/vnd.docker.distribution.manifest.v2+json",
     });

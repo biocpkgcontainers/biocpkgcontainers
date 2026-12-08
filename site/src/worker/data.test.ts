@@ -49,7 +49,7 @@ describe("image references", () => {
   const versions = { release: { bioc_version: "3.23", bioc2u: true }, devel: { bioc_version: "3.24", bioc2u: false } };
 
   it("uses the release branch tag and the symbolic tags", () => {
-    expect(branchTags("release", versions)).toEqual(["RELEASE_3_23", "release"]);
+    expect(branchTags("release", versions)).toEqual(["3.23", "RELEASE_3_23", "release"]);
     expect(branchTags("devel", versions)).toEqual(["devel"]);
   });
 

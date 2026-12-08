@@ -33,9 +33,9 @@ class NamingTest(unittest.TestCase):
                          "combo-bioc2u-rnaseq-basics")
 
     def test_release_tags(self):
-        self.assertEqual(naming.tags(self.config, RELEASE), ["RELEASE_3_23", "release"])
+        self.assertEqual(naming.tags(self.config, RELEASE), ["3.23", "RELEASE_3_23", "release"])
         self.assertEqual(naming.refs(self.config, "acme", "package", "bioconductor", "limma", RELEASE),
-                         ["ghcr.io/acme/limma:RELEASE_3_23", "ghcr.io/acme/limma:release"])
+                         ["ghcr.io/acme/limma:3.23", "ghcr.io/acme/limma:RELEASE_3_23", "ghcr.io/acme/limma:release"])
 
     def test_devel_tags(self):
         self.assertEqual(naming.tags(self.config, DEVEL), ["devel"])

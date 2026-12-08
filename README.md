@@ -6,7 +6,7 @@ with the package, its dependencies and the packages it suggests. Combination
 images hold a requested set of packages from Bioconductor and CRAN.
 
 ```sh
-docker pull ghcr.io/biocpkgcontainers/deseq2:release
+docker pull ghcr.io/biocpkgcontainers/deseq2:3.24
 ```
 
 Find a package's image at [biocpkgcontainers.org](https://biocpkgcontainers.org)
@@ -31,19 +31,20 @@ id or an approved custom name.
 
 | Bioconductor branch | Tags |
 |---|---|
-| release | `RELEASE_<x>_<y>` of the current release, such as `RELEASE_3_23`, and `release` |
+| release | `<x>.<y>` of the current release, such as `3.24`, the same image as `RELEASE_<x>_<y>`, and `release` |
 | devel | `devel` |
 
 Bioconductor versions come from
-[bioconductor.org/config.yaml](https://bioconductor.org/config.yaml). A
-`RELEASE_<x>_<y>` tag is no longer updated once the next release replaces it.
+[bioconductor.org/config.yaml](https://bioconductor.org/config.yaml). The
+`<x>.<y>` and `RELEASE_<x>_<y>` tags are no longer updated once the next
+release replaces it.
 
 ```text
+ghcr.io/biocpkgcontainers/deseq2:3.24
 ghcr.io/biocpkgcontainers/deseq2:devel
-ghcr.io/biocpkgcontainers/deseq2:RELEASE_3_23
 ghcr.io/biocpkgcontainers/bioc2u-deseq2:release
-ghcr.io/biocpkgcontainers/combo-434da92b86a4178f:release
-ghcr.io/biocpkgcontainers/combo-bioc2u-my-rnaseq:RELEASE_3_23
+ghcr.io/biocpkgcontainers/combo-434da92b86a4178f:3.24
+ghcr.io/biocpkgcontainers/combo-bioc2u-my-rnaseq:3.24
 ```
 
 ### Bases

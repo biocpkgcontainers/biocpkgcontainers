@@ -45,7 +45,8 @@ export function Home() {
 
   const release = versionOf(meta, "release");
   const devel = versionOf(meta, "devel");
-  const releaseTag = biocBranch("release", release) ?? "RELEASE_x_y";
+  const releaseTag = release ?? "x.y";
+  const releaseBranch = biocBranch("release", release) ?? "RELEASE_x_y";
   const bioc2uRelease = meta?.branches.release?.bioc2u ?? true;
   const example = chosen ?? DEFAULT_EXAMPLE;
   const { branch, variant } = example.target;
@@ -171,7 +172,7 @@ export function Home() {
             </dt>
             <dd>
               Bioconductor {release ?? "release"}. Kept up to date while {release ?? "it"} is the current release, then
-              left as last built.
+              left as last built. Also tagged <code>{releaseBranch}</code>.
             </dd>
           </div>
           <div class="tags__row">

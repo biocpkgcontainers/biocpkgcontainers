@@ -325,7 +325,7 @@ describe("POST /api/requests: combos", () => {
       id: ID,
       created: true,
       targets: [RELEASE],
-      images: [{ ...RELEASE, refs: comboRefs(ID, ["RELEASE_3_23", "release"]) }],
+      images: [{ ...RELEASE, refs: comboRefs(ID, ["3.23", "RELEASE_3_23", "release"]) }],
       status_url: `/c/${ID}`,
       build: {
         dispatched: true,
@@ -359,8 +359,8 @@ describe("POST /api/requests: combos", () => {
     });
     expect(result.images.map((image) => image.refs[0])).toEqual([
       `${REGISTRY}/combo-${fixture.id}:devel`,
-      `${REGISTRY}/combo-bioc2u-${fixture.id}:RELEASE_3_23`,
-      `${REGISTRY}/combo-${fixture.id}:RELEASE_3_23`,
+      `${REGISTRY}/combo-bioc2u-${fixture.id}:3.23`,
+      `${REGISTRY}/combo-${fixture.id}:3.23`,
     ]);
   });
 
@@ -571,8 +571,8 @@ describe("POST /api/requests: aliases", () => {
     const result = await ok(await post(body({ alias: ALIAS })));
     expect(result.alias).toEqual({ name: ALIAS, state: "approved", pr_url: null });
     expect(result.images[0]?.refs).toEqual([
-      ...comboRefs(ID, ["RELEASE_3_23", "release"]),
-      ...comboRefs(ALIAS, ["RELEASE_3_23", "release"]),
+      ...comboRefs(ID, ["3.23", "RELEASE_3_23", "release"]),
+      ...comboRefs(ALIAS, ["3.23", "RELEASE_3_23", "release"]),
     ]);
     expect(h.upstream.callsTo("POST", /\/pulls$/)).toEqual([]);
   });
@@ -613,7 +613,7 @@ describe("POST /api/requests: aliases", () => {
   it("opens a pull request for a new alias", async () => {
     const result = await ok(await post(body({ alias: ALIAS })));
     expect(result.alias).toEqual({ name: ALIAS, state: "pending", pr_url: `${PULLS}/1` });
-    expect(result.images[0]?.refs).toEqual(comboRefs(ID, ["RELEASE_3_23", "release"]));
+    expect(result.images[0]?.refs).toEqual(comboRefs(ID, ["3.23", "RELEASE_3_23", "release"]));
 
     expect(h.upstream.callsTo("POST", /\/git\/refs$/).map((call) => call.body)).toEqual([
       { ref: `refs/heads/alias/${ALIAS}`, sha: MAIN_SHA },
