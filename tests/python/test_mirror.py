@@ -131,6 +131,7 @@ class FakeGit:
         self.calls = []
         self.failures = {}
         self.refused = {}
+        self.rewritten = {}
 
     def __call__(self, argv, env, timeout):
         self.calls.append((list(argv), dict(env)))
@@ -153,6 +154,9 @@ class FakeGit:
                            "terminal prompts disabled\n")
             out = "".join(f"{s}\trefs/heads/{b}\n" for b, s in heads.items())
             return types.SimpleNamespace(returncode=0, stdout=out, stderr="")
+        if command == "for-each-ref":
+            out = "".join(f"{b} {s}\n" for b, s in self.rewritten.items())
+            return types.SimpleNamespace(returncode=0, stdout=out, stderr="")
         return types.SimpleNamespace(returncode=0, stdout="", stderr="")
 
     def commands(self, command):
@@ -169,6 +173,10 @@ class MirrorTestCase(unittest.TestCase):
         self.config = self.tmp / "project.json"
         self.config.write_text(json.dumps(config))
         self.out = self.tmp / "mirror.json"
+        self.redact_dir = self.tmp / "redact"
+        self.redact_dir.mkdir()
+        (self.redact_dir / "packages.txt").write_text("")
+        (self.redact_dir / "rules.txt").write_text("regex:ghp_[A-Za-z0-9]{36}==>REDACTED\n")
         self.events = []
         self.clock = FakeClock()
         self.http = FakeHTTP(self.clock, self.events)
@@ -202,7 +210,7 @@ class MirrorTestCase(unittest.TestCase):
         if serve:
             self.serve()
         env = {"GITHUB_ACTIONS": actions, "MIRROR_TOKEN": token or ""}
-        argv = ["--config", str(self.config), "--out", str(self.out), *args]
+        argv = ["--config", str(self.config), "--out", str(self.out), "--redact", str(self.redact_dir), *args]
         stdout, stderr = io.StringIO(), io.StringIO()
         with mock.patch.object(mirror.bioc, "versions", return_value=VERSIONS), \
                 mock.patch.dict(os.environ, env), \
@@ -501,6 +509,68 @@ class SyncTest(MirrorTestCase):
         self.assertNotIn("limma", result["refused"])
         self.assertNotIn(("PATCH", f"{API}/repos/{OWNER}/limma", {"default_branch": "devel"}),
                          self.http.writes())
+
+
+class RedactTest(MirrorTestCase):
+    def setUp(self):
+        super().setUp()
+        (self.redact_dir / "packages.txt").write_text("limma\nDNAcopy\n")
+        self.rules = str((self.redact_dir / "rules.txt").resolve())
+
+    def filters(self):
+        return [argv for argv, _ in self.git.commands("filter-repo")]
+
+    def test_new_repository_history_is_rewritten_before_the_push(self):
+        url = f"https://github.com/{OWNER}/limma.git"
+        self.git.rewritten = {"devel": sha("r-devel"), "RELEASE_3_22": sha("r-322"), "RELEASE_3_23": sha("r-323")}
+        self.assertEqual(self.run_mirror(), 0)
+        self.assertTrue(self.filters())
+        options = subcommand(self.filters()[0])[1]
+        self.assertEqual(options, ["--quiet", "--force", "--replace-text", self.rules,
+                                   "--replace-message", self.rules])
+        order = [e[1] for e in self.events if e[0] == "git" and e[1] in ("fetch", "filter-repo", "push")
+                 and (e[1] == "filter-repo" or e[2] in (url, "https://github.com/bioc/limma"))]
+        self.assertEqual(order[:3], ["fetch", "filter-repo", "push"])
+        push = [argv for argv, _ in self.git.commands("push") if url in argv][0]
+        self.assertEqual(push[-3:], [f"+refs/heads/{b}:refs/heads/{b}" for b in ("RELEASE_3_22", "RELEASE_3_23", "devel")])
+        self.assertEqual(self.summary()["synced"]["limma"], ["RELEASE_3_22", "RELEASE_3_23", "devel"])
+
+    def test_only_branches_that_differ_after_rewriting_are_pushed(self):
+        url = f"https://github.com/{OWNER}/DNAcopy.git"
+        self.git.heads[url] = {"devel": sha("r-devel"), "RELEASE_3_23": sha("r-323")}
+        self.git.rewritten = {"devel": sha("r-devel"), "RELEASE_3_22": sha("r-322"), "RELEASE_3_23": sha("r-323")}
+        self.assertEqual(self.run_mirror(), 0)
+        fetch = [argv for argv, _ in self.git.commands("fetch") if "https://github.com/bioc/DNAcopy" in argv][0]
+        self.assertEqual(fetch[-3:], [f"+refs/heads/{b}:refs/heads/{b}" for b in ("RELEASE_3_22", "RELEASE_3_23", "devel")])
+        push = [argv for argv, _ in self.git.commands("push") if url in argv]
+        self.assertEqual(push[0][-1:], ["+refs/heads/RELEASE_3_22:refs/heads/RELEASE_3_22"])
+        self.assertEqual(self.summary()["synced"]["DNAcopy"], ["RELEASE_3_22"])
+
+    def test_unchanged_rewritten_history_is_up_to_date(self):
+        url = f"https://github.com/{OWNER}/DNAcopy.git"
+        self.git.heads[url] = {"devel": sha("r-devel"), "RELEASE_3_22": sha("r-322"), "RELEASE_3_23": sha("r-323")}
+        self.git.rewritten = dict(self.git.heads[url])
+        self.assertEqual(self.run_mirror(), 0)
+        self.assertFalse([argv for argv, _ in self.git.commands("push") if url in argv])
+        result = self.summary()
+        self.assertNotIn("DNAcopy", result["synced"])
+        self.assertEqual(result["current"], 2)
+
+    def test_other_packages_are_copied_unchanged(self):
+        self.assertEqual(self.run_mirror(), 0)
+        self.assertEqual(len(self.filters()), 2)
+        self.assertIn("h5vc", self.summary()["synced"])
+        self.assertGreater(len(self.git.commands("push")), 2)
+
+    def test_invalid_redaction_list_is_an_error(self):
+        (self.redact_dir / "packages.txt").write_text("limma\nnot a package\n")
+        self.assertEqual(self.run_mirror(), 1)
+        self.assertIn("invalid package names", self.stderr)
+
+    def test_listed_packages_need_rules(self):
+        (self.redact_dir / "rules.txt").write_text("\n")
+        self.assertEqual(self.run_mirror(), 1)
+        self.assertIn("has no rules", self.stderr)
 
 
 class SecretTest(MirrorTestCase):

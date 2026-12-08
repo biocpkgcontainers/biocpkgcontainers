@@ -48,6 +48,7 @@ WRITE_INTERVAL = 1.0
 MAX_WAIT = 900
 LS_REMOTE_TIMEOUT = 120
 TRANSFER_TIMEOUT = 1800
+REDACT_DIR = project_config.ROOT / "config" / "redact"
 MAX_ROWS = 100
 
 
@@ -98,6 +99,7 @@ class Package:
     branches: list = field(default_factory=list)
     remove: list = field(default_factory=list)
     refused: dict = field(default_factory=dict)
+    pushed: list = None
 
 
 def main(argv=None, *, urlopen=urllib.request.urlopen, runner=None, sleep=time.sleep, clock=time.time):
@@ -112,9 +114,10 @@ def main(argv=None, *, urlopen=urllib.request.urlopen, runner=None, sleep=time.s
         packages = package_names(github, bioc.versions(), options.packages)
         repos = github.list_repos()
         login = None if options.dry_run else github.login()
+        redact, rules = load_redactions(options.redact)
         mirror = Mirror(config, github, token=token, login=login, runner=runner or run_command,
                         workers=options.workers, max_create=options.max_create,
-                        dry_run=options.dry_run)
+                        dry_run=options.dry_run, redact=redact, redact_rules=rules)
         mirror.run(packages, repos)
         summary = mirror.summary(len(packages))
         if options.out:
@@ -142,7 +145,27 @@ def parse_args(argv=None):
     parser.add_argument("--out", type=Path, help="JSON summary file")
     parser.add_argument("--owner", help="organization (must equal github.owner in the configuration)")
     parser.add_argument("--config", type=Path, default=project_config.DEFAULT_PATH)
+    parser.add_argument("--redact", type=Path, default=REDACT_DIR,
+                        help="directory holding packages.txt, the packages whose history is copied "
+                             "with the replacements of rules.txt (git filter-repo --replace-text)")
     return parser.parse_args(argv)
+
+
+def load_redactions(directory):
+    """(lowercase package names, rules file) of the packages copied with replaced text."""
+    try:
+        lines = (Path(directory) / "packages.txt").read_text(encoding="utf-8").splitlines()
+        rules = Path(directory) / "rules.txt"
+        has_rules = any(line.strip() for line in rules.read_text(encoding="utf-8").splitlines())
+    except OSError as exc:
+        raise MirrorError(f"cannot read the redactions in {directory}: {exc}") from None
+    names = {line.strip() for line in lines if line.strip()}
+    invalid = sorted(n for n in names if not _is_package_name(n))
+    if invalid:
+        raise MirrorError(f"invalid package names in {directory}/packages.txt: {', '.join(invalid)}")
+    if names and not has_rules:
+        raise MirrorError(f"{rules} has no rules")
+    return {n.lower() for n in names}, rules.resolve()
 
 
 def parse_packages(text):
@@ -312,8 +335,10 @@ class GitHub:
 
 class Mirror:
     def __init__(self, config, github, *, token=None, login=None, runner=None, workers=16,
-                 max_create=400, dry_run=False):
+                 max_create=400, dry_run=False, redact=(), redact_rules=None):
         self.github = github
+        self.redacted = set(redact)
+        self.redact_rules = redact_rules
         self.owner = github.owner
         names = config["github"]
         self.reserved = {n.lower() for n in (names["builder_repo"], names["combos_repo"], *RESERVED)}
@@ -402,8 +427,16 @@ class Mirror:
             if error:
                 self.fail(pkg, f"push failed: {error}")
                 continue
-            branches = mirrored_branches(pkg.upstream_heads) if pkg.new else pkg.branches
+            if pkg.pushed is not None:
+                branches = pkg.pushed
+            else:
+                branches = mirrored_branches(pkg.upstream_heads) if pkg.new else pkg.branches
             branches = [b for b in branches if b not in pkg.refused]
+            if not branches and not pkg.refused and not pkg.remove and pkg.exists and not pkg.new:
+                self.current += 1
+                if pkg.default_branch != DEFAULT_BRANCH:
+                    to_fix.append(pkg)
+                continue
             if pkg.refused:
                 self.refused[pkg.name] = pkg.refused
                 warn(f"{pkg.name}: GitHub refused {', '.join(sorted(pkg.refused))}")
@@ -528,20 +561,27 @@ class Mirror:
         """Copies the package's branches from upstream; returns an error message or None.
 
         Branches other than devel that GitHub refuses are left out and recorded in pkg.refused.
+        The history of a package listed for redaction is rewritten before the push, and only
+        the branches whose rewritten head differs from the copy are pushed.
         """
         if self.dry_run:
             return None
         branches = mirrored_branches(pkg.upstream_heads) if pkg.new else pkg.branches
-        refspecs = [_refspec(b) for b in branches]
         deletions = [f":refs/heads/{b}" for b in pkg.remove]
         url = self.repo_url(pkg.repo)
         try:
             check_write_url(url, self.owner)
             with tempfile.TemporaryDirectory(prefix="bpc-mirror-") as workdir:
                 self.git("init", ["--bare", "--quiet", workdir], timeout=LS_REMOTE_TIMEOUT)
-                if refspecs:
-                    self.git("fetch", ["--no-tags", "--quiet", pkg.upstream, *refspecs], cwd=workdir,
-                             timeout=TRANSFER_TIMEOUT)
+                if branches:
+                    self.git("fetch", ["--no-tags", "--quiet", pkg.upstream, *map(_refspec, branches)],
+                             cwd=workdir, timeout=TRANSFER_TIMEOUT)
+                if branches and pkg.name.lower() in self.redacted:
+                    branches = self.redact_history(workdir, pkg, branches)
+                pkg.pushed = list(branches)
+                refspecs = [_refspec(b) for b in branches]
+                if not refspecs and not deletions:
+                    return None
                 try:
                     self._push(workdir, url, [*refspecs, *deletions], atomic=True)
                 except GitError:
@@ -561,6 +601,20 @@ class Mirror:
         except (GitError, MirrorError, OSError) as exc:
             return str(exc)
         return None
+
+    def redact_history(self, workdir, pkg, branches):
+        """Rewrites the fetched branches with the redaction rules; returns those that differ
+        from the package repository."""
+        rules = str(self.redact_rules)
+        self.git("filter-repo", ["--quiet", "--force", "--replace-text", rules, "--replace-message", rules],
+                 cwd=workdir, timeout=TRANSFER_TIMEOUT)
+        heads = {}
+        listing = self.git("for-each-ref", ["--format=%(refname:strip=2) %(objectname)", "refs/heads"],
+                           cwd=workdir, timeout=LS_REMOTE_TIMEOUT)
+        for line in listing.splitlines():
+            name, _, sha = line.partition(" ")
+            heads[name] = sha
+        return [b for b in branches if heads.get(b) != (pkg.heads or {}).get(b)]
 
     def _push(self, workdir, url, refspecs, atomic=False):
         options = ["--quiet", "--atomic"] if atomic else ["--quiet"]

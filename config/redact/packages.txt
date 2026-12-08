@@ -1,0 +1,10 @@
+CoGAPS
+MultiAssayExperiment
+RMassBank
+SurfR
+TCGAutils
+TSAR
+iModMix
+lemur
+nipalsMCIA
+sevenbridges

@@ -151,6 +151,10 @@ stops creation, the run starts another round an hour later, for up to four
 hours; the rest wait for the next run. A branch GitHub refuses, because its
 history holds a detected secret or a file over 100 MB, is left out and listed
 in the run summary; a package whose `devel` branch is refused gets no copy.
+The packages listed in `config/redact/packages.txt` are copied with the
+credentials in their history replaced by `REDACTED`, using `git filter-repo`
+with the rules in `config/redact/rules.txt`, so their commit ids differ from
+upstream.
 
 ## Rebuilds
 
