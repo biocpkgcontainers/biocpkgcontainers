@@ -139,6 +139,10 @@ built for that version's R; devel has no macOS binaries yet. Install a file
 with `install.packages("<file URL>", repos = NULL)`, after installing the
 package's dependencies.
 
+The `releases.yml` workflow runs hourly at minute 41. Each round makes at most
+450 writes (`max_writes`: releases, uploads and deletions); while work remains,
+the run starts another round an hour later, for up to five hours.
+
 The `mirror.yml` workflow runs hourly at minute 47. A new repository gets every
 branch of its package; after that, `devel` and the `RELEASE_<x>_<y>` branches
 are updated when they change upstream, including history rewrites. At most 400
