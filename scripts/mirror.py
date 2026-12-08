@@ -49,6 +49,7 @@ MAX_WAIT = 900
 LS_REMOTE_TIMEOUT = 120
 TRANSFER_TIMEOUT = 1800
 REDACT_DIR = project_config.ROOT / "config" / "redact"
+SKIP_FILE = project_config.ROOT / "config" / "mirror-skip.txt"
 MAX_ROWS = 100
 
 
@@ -115,9 +116,10 @@ def main(argv=None, *, urlopen=urllib.request.urlopen, runner=None, sleep=time.s
         repos = github.list_repos()
         login = None if options.dry_run else github.login()
         redact, rules = load_redactions(options.redact)
+        excluded = read_package_list(options.skip)
         mirror = Mirror(config, github, token=token, login=login, runner=runner or run_command,
                         workers=options.workers, max_create=options.max_create,
-                        dry_run=options.dry_run, redact=redact, redact_rules=rules)
+                        dry_run=options.dry_run, redact=redact, redact_rules=rules, excluded=excluded)
         mirror.run(packages, repos)
         summary = mirror.summary(len(packages))
         if options.out:
@@ -148,24 +150,35 @@ def parse_args(argv=None):
     parser.add_argument("--redact", type=Path, default=REDACT_DIR,
                         help="directory holding packages.txt, the packages whose history is copied "
                              "with the replacements of rules.txt (git filter-repo --replace-text)")
+    parser.add_argument("--skip", type=Path, default=SKIP_FILE,
+                        help="packages that get no copy, one per line")
     return parser.parse_args(argv)
+
+
+def read_package_list(path):
+    """Lowercase package names listed one per line in a file."""
+    try:
+        lines = Path(path).read_text(encoding="utf-8").splitlines()
+    except OSError as exc:
+        raise MirrorError(f"cannot read {path}: {exc}") from None
+    names = {line.strip() for line in lines if line.strip()}
+    invalid = sorted(n for n in names if not _is_package_name(n))
+    if invalid:
+        raise MirrorError(f"invalid package names in {path}: {', '.join(invalid)}")
+    return {n.lower() for n in names}
 
 
 def load_redactions(directory):
     """(lowercase package names, rules file) of the packages copied with replaced text."""
+    names = read_package_list(Path(directory) / "packages.txt")
+    rules = Path(directory) / "rules.txt"
     try:
-        lines = (Path(directory) / "packages.txt").read_text(encoding="utf-8").splitlines()
-        rules = Path(directory) / "rules.txt"
         has_rules = any(line.strip() for line in rules.read_text(encoding="utf-8").splitlines())
     except OSError as exc:
-        raise MirrorError(f"cannot read the redactions in {directory}: {exc}") from None
-    names = {line.strip() for line in lines if line.strip()}
-    invalid = sorted(n for n in names if not _is_package_name(n))
-    if invalid:
-        raise MirrorError(f"invalid package names in {directory}/packages.txt: {', '.join(invalid)}")
+        raise MirrorError(f"cannot read {rules}: {exc}") from None
     if names and not has_rules:
         raise MirrorError(f"{rules} has no rules")
-    return {n.lower() for n in names}, rules.resolve()
+    return names, rules.resolve()
 
 
 def parse_packages(text):
@@ -335,8 +348,9 @@ class GitHub:
 
 class Mirror:
     def __init__(self, config, github, *, token=None, login=None, runner=None, workers=16,
-                 max_create=400, dry_run=False, redact=(), redact_rules=None):
+                 max_create=400, dry_run=False, redact=(), redact_rules=None, excluded=()):
         self.github = github
+        self.excluded = set(excluded)
         self.redacted = set(redact)
         self.redact_rules = redact_rules
         self.owner = github.owner
@@ -372,6 +386,8 @@ class Mirror:
             repo = by_name.get(name.lower())
             if name.lower() in self.reserved:
                 self.skip(name, "reserved repository name", notify=True)
+            elif name.lower() in self.excluded:
+                self.skip(name, "listed as not copied")
             elif repo is None:
                 missing.append(Package(name, name))
             elif repo.get("archived") or repo.get("disabled"):

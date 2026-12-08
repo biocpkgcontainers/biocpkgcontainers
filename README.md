@@ -154,7 +154,7 @@ in the run summary; a package whose `devel` branch is refused gets no copy.
 The packages listed in `config/redact/packages.txt` are copied with the
 credentials in their history replaced by `REDACTED`, using `git filter-repo`
 with the rules in `config/redact/rules.txt`, so their commit ids differ from
-upstream.
+upstream. The packages listed in `config/mirror-skip.txt` get no copy.
 
 ## Rebuilds
 

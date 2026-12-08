@@ -173,6 +173,8 @@ class MirrorTestCase(unittest.TestCase):
         self.config = self.tmp / "project.json"
         self.config.write_text(json.dumps(config))
         self.out = self.tmp / "mirror.json"
+        self.skip_file = self.tmp / "skip.txt"
+        self.skip_file.write_text("")
         self.redact_dir = self.tmp / "redact"
         self.redact_dir.mkdir()
         (self.redact_dir / "packages.txt").write_text("")
@@ -210,7 +212,8 @@ class MirrorTestCase(unittest.TestCase):
         if serve:
             self.serve()
         env = {"GITHUB_ACTIONS": actions, "MIRROR_TOKEN": token or ""}
-        argv = ["--config", str(self.config), "--out", str(self.out), "--redact", str(self.redact_dir), *args]
+        argv = ["--config", str(self.config), "--out", str(self.out), "--redact", str(self.redact_dir),
+                "--skip", str(self.skip_file), *args]
         stdout, stderr = io.StringIO(), io.StringIO()
         with mock.patch.object(mirror.bioc, "versions", return_value=VERSIONS), \
                 mock.patch.dict(os.environ, env), \
@@ -294,6 +297,21 @@ class SkipTest(MirrorTestCase):
         self.assertEqual([w[0] for w in self.writes_to("limma")], ["PUT", "PATCH"])
         self.assertIn("NewPkg", result["skipped"])
         self.assertEqual(self.writes_to("NewPkg"), [])
+
+    def test_listed_packages_get_no_copy(self):
+        self.skip_file.write_text("limma\nCNAnorm\n")
+        self.assertEqual(self.run_mirror(), 0)
+        result = self.summary()
+        self.assertEqual(result["skipped"]["limma"], "listed as not copied")
+        self.assertEqual(result["skipped"]["CNAnorm"], "listed as not copied")
+        self.assertNotIn("limma", result["created"])
+        self.assertEqual(self.writes_to("limma"), [])
+        self.assertFalse([a for a, _ in self.git.commands("ls-remote") if any("limma" in x for x in a)])
+
+    def test_invalid_skip_list_is_an_error(self):
+        self.skip_file.write_text("not a package\n")
+        self.assertEqual(self.run_mirror(), 1)
+        self.assertIn("invalid package names", self.stderr)
 
     def test_restricted_package_list(self):
         self.assertEqual(self.run_mirror("--packages", '["DNAcopy", "NotAPackage"]'), 0)
