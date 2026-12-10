@@ -13,6 +13,19 @@ Find a package's image at [biocpkgcontainers.org](https://biocpkgcontainers.org)
 and request a combination at
 [biocpkgcontainers.org/request](https://biocpkgcontainers.org/request).
 
+## Status
+
+The project is in preview:
+
+- Package images are published in stages and not all of them are public yet.
+  [biocpkgcontainers.org](https://biocpkgcontainers.org) shows for each image
+  whether it can be pulled.
+- There are no `bioc2u` images for Bioconductor 3.24 yet. They are built once
+  `ghcr.io/bioconductor/bioc2u-user:noble-bioc-3.24` exists.
+- Combination requests are not open yet.
+- The GitHub Releases with r-universe binaries are still being added to the
+  package repositories.
+
 ## Images
 
 ### Names
@@ -41,10 +54,9 @@ release replaces it.
 
 ```text
 ghcr.io/biocpkgcontainers/deseq2:3.24
+ghcr.io/biocpkgcontainers/deseq2:RELEASE_3_24
+ghcr.io/biocpkgcontainers/deseq2:release
 ghcr.io/biocpkgcontainers/deseq2:devel
-ghcr.io/biocpkgcontainers/bioc2u-deseq2:release
-ghcr.io/biocpkgcontainers/combo-434da92b86a4178f:3.24
-ghcr.io/biocpkgcontainers/combo-bioc2u-my-rnaseq:3.24
 ```
 
 ### Bases
@@ -105,6 +117,8 @@ and in its labels:
 | `org.biocpkgcontainers.fingerprint` | Build fingerprint |
 
 ## Combination images
+
+Combination requests are not open yet.
 
 The [request page](https://biocpkgcontainers.org/request) takes 1 to 100
 packages from Bioconductor or CRAN, whether to install each one's dependencies
