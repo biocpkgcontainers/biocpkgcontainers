@@ -4,7 +4,7 @@ import { indexResource, metaResource } from "../api";
 import { Chip, Notice, RepoBadge } from "../components/Controls";
 import { Icon } from "../components/Icon";
 import { ErrorState, Skeleton } from "../components/States";
-import { TargetImage } from "../components/TargetImage";
+import { PublishedImage } from "../components/PublishedImage";
 import { dataOf, useNaming, useResource } from "../hooks";
 import { buildCatalogue, finderBranches, imageTargets, type Catalogue } from "../lib/finder";
 import { formatCount, orList } from "../lib/format";
@@ -49,8 +49,8 @@ function PackageImages({ catalogue, row, meta }: { catalogue: Catalogue; row: nu
       {targets.length > 0 ? (
         <div class="finder__images">
           {targets.map((target) => (
-            <TargetImage
-              key={`${target.branch}/${target.variant}`}
+            <PublishedImage
+              key={`${name}/${target.branch}/${target.variant}`}
               label={targetLabel(target, meta)}
               refs={imageRefs(naming, "package", target.variant, name, target.branch, versionFor(target.branch))}
             />

@@ -40,6 +40,11 @@ function parseRef(ref: string): ImageRef | null {
   return { repository: `${owner}/${name}`, tag };
 }
 
+/** Whether `ref` is a `ghcr.io/<owner>/<name>:<tag>` reference that can be probed. */
+export function isImageRef(ref: string): boolean {
+  return parseRef(ref) !== null;
+}
+
 function ghcrFetch(url: string, headers: Record<string, string> = {}): Promise<Response> {
   return fetch(url, {
     headers: { "user-agent": USER_AGENT, ...headers },

@@ -1,5 +1,8 @@
 import type { ComponentChildren } from "preact";
+import { configResource } from "../api";
+import { dataOf, useResource } from "../hooks";
 import { LINKS } from "../lib/project";
+import { requestsOpen } from "../lib/requests";
 import { Link, type Route } from "../router";
 import { ExternalLink } from "./Controls";
 import { Mark } from "./Mark";
@@ -9,6 +12,19 @@ function NavLink({ href, current, children }: { href: string; current: boolean; 
     <Link href={href} class="nav__link" aria-current={current ? "page" : undefined}>
       {children}
     </Link>
+  );
+}
+
+function PreviewNotice() {
+  const config = dataOf(useResource(configResource()));
+  return (
+    <div class="preview-bar">
+      <p class="wrap preview-bar__text">
+        <strong>Preview.</strong> Images are published in stages, so not all of them can be pulled yet; each image on
+        this site says whether it is available.
+        {config !== null && !requestsOpen(config) && " Combination requests are not open yet."}
+      </p>
+    </div>
   );
 }
 
@@ -32,6 +48,7 @@ export function Header({ route }: { route: Route }) {
           </ExternalLink>
         </nav>
       </div>
+      <PreviewNotice />
     </header>
   );
 }

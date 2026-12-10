@@ -153,6 +153,14 @@ export interface TargetImageStatus extends TargetImages {
   created: string | null;
 }
 
+/** `GET /api/images?ref=<ref>`: whether an image can be pulled without signing in. */
+export interface ImageAvailability {
+  ref: string;
+  available: boolean;
+  /** `org.opencontainers.image.created` of the image when its manifest carries the annotation. */
+  created: string | null;
+}
+
 export interface ComboResponse {
   id: string;
   spec: Spec;

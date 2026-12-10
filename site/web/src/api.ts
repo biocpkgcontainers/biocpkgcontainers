@@ -6,6 +6,7 @@ import type {
   ComboResponse,
   ConfigResponse,
   DepsIndex,
+  ImageAvailability,
   MetaIndex,
   PackageIndex,
 } from "../../src/shared/types";
@@ -128,6 +129,13 @@ export function indexResource(branch: Branch): Resource<PackageIndex> {
 export function depsResource(branch: Branch): Resource<DepsIndex> {
   return resource(`/api/packages/deps-${branch}.json`, (body) =>
     shaped<DepsIndex>(body, (v) => Array.isArray(v.strong) && Array.isArray(v.suggests), "dependency index"),
+  );
+}
+
+/** Whether an image can be pulled without signing in, checked once per page load. */
+export function imageResource(ref: string): Resource<ImageAvailability> {
+  return resource(`/api/images?ref=${encodeURIComponent(ref)}`, (body) =>
+    shaped<ImageAvailability>(body, (v) => typeof v.available === "boolean", "image status"),
   );
 }
 

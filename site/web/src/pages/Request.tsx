@@ -10,6 +10,7 @@ import { plural } from "../lib/format";
 import { BRANCH_ORDER, VARIANT_ORDER } from "../lib/labels";
 import { DEFAULT_LIMITS } from "../lib/project";
 import { dailyLimitMessage } from "../lib/quota";
+import { requestsOpen } from "../lib/requests";
 import {
   addPackage,
   hasPackage,
@@ -206,7 +207,7 @@ export function Request({ location }: { location: Location }) {
     return () => observer.disconnect();
   }, []);
 
-  const enabled = config?.requests_enabled === true && config.turnstile_sitekey !== "";
+  const enabled = config !== null && requestsOpen(config);
   const reasons = blockers({
     enabled,
     packages: selection.packages.length,

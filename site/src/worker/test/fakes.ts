@@ -159,6 +159,8 @@ export function testEnv(pem: string, overrides: Partial<Env> = {}): Env {
     GLOBAL_LIMITER: new FakeLimiter(),
     READ_LIMITER: new FakeLimiter(),
     GLOBAL_READ_LIMITER: new FakeLimiter(),
+    IMAGE_LIMITER: new FakeLimiter(),
+    GLOBAL_IMAGE_LIMITER: new FakeLimiter(),
     GITHUB_OWNER: OWNER,
     BUILDER_REPO: BUILDER,
     COMBOS_REPO: COMBOS,

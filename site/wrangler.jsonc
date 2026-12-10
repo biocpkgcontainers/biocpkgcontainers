@@ -16,7 +16,9 @@
     { "name": "REQUEST_LIMITER", "namespace_id": "1101", "simple": { "limit": 5, "period": 60 } },
     { "name": "GLOBAL_LIMITER", "namespace_id": "1102", "simple": { "limit": 60, "period": 60 } },
     { "name": "READ_LIMITER", "namespace_id": "1103", "simple": { "limit": 10, "period": 60 } },
-    { "name": "GLOBAL_READ_LIMITER", "namespace_id": "1104", "simple": { "limit": 20, "period": 60 } }
+    { "name": "GLOBAL_READ_LIMITER", "namespace_id": "1104", "simple": { "limit": 20, "period": 60 } },
+    { "name": "IMAGE_LIMITER", "namespace_id": "1105", "simple": { "limit": 30, "period": 60 } },
+    { "name": "GLOBAL_IMAGE_LIMITER", "namespace_id": "1106", "simple": { "limit": 300, "period": 60 } }
   ],
   "kv_namespaces": [{ "binding": "STATE", "id": "79afa5f0db304bf7be1c5a16c15e85b0" }],
   "triggers": { "crons": ["23 3 * * *"] },

@@ -6,6 +6,8 @@ export interface Env {
   GLOBAL_LIMITER: RateLimit;
   READ_LIMITER: RateLimit;
   GLOBAL_READ_LIMITER: RateLimit;
+  IMAGE_LIMITER: RateLimit;
+  GLOBAL_IMAGE_LIMITER: RateLimit;
   GITHUB_OWNER: string;
   BUILDER_REPO: string;
   COMBOS_REPO: string;

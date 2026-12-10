@@ -1,9 +1,11 @@
 import { useState } from "preact/hooks";
-import { metaResource } from "../api";
+import { configResource, metaResource } from "../api";
 import { Command } from "../components/Copy";
 import { Icon } from "../components/Icon";
+import { AvailabilityChip, useAvailability } from "../components/PublishedImage";
 import { RefAnatomy } from "../components/RefAnatomy";
 import { dataOf, useDocumentTitle, useNaming, useResource } from "../hooks";
+import { requestsOpen } from "../lib/requests";
 import { branchLabel, versionOf } from "../lib/labels";
 import { biocBranch, imageRefs, repositoryName } from "../lib/naming";
 import { BASE_IMAGES } from "../lib/project";
@@ -41,6 +43,8 @@ export function Home() {
   useDocumentTitle("");
   const naming = useNaming();
   const meta = dataOf(useResource(metaResource()));
+  const config = dataOf(useResource(configResource()));
+  const closed = config !== null && !requestsOpen(config);
   const [chosen, setChosen] = useState<PackageImage | null>(null);
 
   const release = versionOf(meta, "release");
@@ -51,6 +55,7 @@ export function Home() {
   const example = chosen ?? DEFAULT_EXAMPLE;
   const { branch, variant } = example.target;
   const exampleRef = imageRefs(naming, "package", variant, example.name, branch, versionOf(meta, branch))[0] ?? "";
+  const exampleState = useAvailability(exampleRef === "" ? undefined : exampleRef);
 
   return (
     <>
@@ -71,6 +76,9 @@ export function Home() {
               How images are built
             </a>
           </div>
+          {closed && (
+            <p class="hero__note">Combination requests are not open yet. You can already plan one and see its image names.</p>
+          )}
         </div>
         <div class="hero__finder card">
           <PackageFinder onChoose={setChosen} />
@@ -105,10 +113,18 @@ export function Home() {
       <section class="section wrap" aria-labelledby="variants-title">
         <header class="section__head">
           <h2 id="variants-title">Two bases</h2>
-          <p>
-            Every package image comes on the Bioconductor base. Release images also come on bioc2u, an Ubuntu base that
-            installs R packages as system binaries.
-          </p>
+          {bioc2uRelease ? (
+            <p>
+              Every package image comes on the Bioconductor base. Release images also come on bioc2u, an Ubuntu base that
+              installs R packages as system binaries.
+            </p>
+          ) : (
+            <p>
+              Every package image comes on the Bioconductor base. Release images will also come on bioc2u, an Ubuntu base
+              that installs R packages as system binaries, once bioc2u publishes a base for Bioconductor{" "}
+              {release ?? "release"}.
+            </p>
+          )}
         </header>
         <div class="table-scroll">
           <table class="table">
@@ -212,6 +228,16 @@ export function Home() {
               command={`docker run --rm ${exampleRef} cat ${REPORT_DIR}/lock.tsv`}
               label="Copy the command that prints lock.tsv"
             />
+            {(exampleState === "unavailable" || exampleState === "unknown") && (
+              <p class="inside__status">
+                <AvailabilityChip state={exampleState} />
+                <span>
+                  {exampleState === "unavailable"
+                    ? `${exampleRef} is not public yet. The command works once it is.`
+                    : `Whether ${exampleRef} is public could not be checked.`}
+                </span>
+              </p>
+            )}
             <p>
               Image labels record the fingerprint, the spec, the branch and the base digest; read them with{" "}
               <code>docker inspect</code>.
@@ -228,6 +254,7 @@ export function Home() {
               Pick packages from Bioconductor and CRAN, choose whether each brings its dependencies and suggested
               packages, and the image is built from your selection on the branches and bases you choose.
             </p>
+            {closed && <p>Requests are not open yet. You can already plan a combination and see its image names.</p>}
           </div>
           <Link href="/request" class="btn btn--primary btn--large">
             <Icon name="plus" size={18} />

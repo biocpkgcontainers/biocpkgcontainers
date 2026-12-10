@@ -40,6 +40,22 @@
   background: var(--surface);
 }
 
+.preview-bar {
+  border-top: 1px solid var(--highlight-line);
+  background: var(--highlight-soft);
+}
+
+.preview-bar__text {
+  padding-block: var(--space-2);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+
+.preview-bar__text strong {
+  color: var(--highlight-ink);
+}
+
 .site-header__inner {
   display: flex;
   align-items: center;

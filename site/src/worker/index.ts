@@ -1,4 +1,5 @@
 import { enableWorkflows } from "./builds";
+import { handleImageAvailability } from "./availability";
 import { handleConfig } from "./config";
 import { dataFile, isDataFile } from "./data";
 import { appConfigured, type Env } from "./env";
@@ -24,6 +25,10 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
   if (path === "/api/config") {
     allow(request, READ_METHODS);
     return handleConfig(env);
+  }
+  if (path === "/api/images") {
+    allow(request, READ_METHODS);
+    return handleImageAvailability(request, env, ctx);
   }
   if (path === "/api/requests") {
     allow(request, ["POST"]);
