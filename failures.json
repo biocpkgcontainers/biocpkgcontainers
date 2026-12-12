@@ -1,0 +1,214 @@
+{
+  "schema": 1,
+  "targets": {
+    "devel/bioconductor": {
+      "package:AnnotationHub": {
+        "builder": "f35063fbf392d65611a38ca2e280eb3477a825763b9e4ccc742cea8f3dcb3d26",
+        "failures": 1,
+        "last": "2026-12-11"
+      },
+      "package:ChemmineOB": {
+        "builder": "f35063fbf392d65611a38ca2e280eb3477a825763b9e4ccc742cea8f3dcb3d26",
+        "failures": 1,
+        "last": "2026-12-10"
+      },
+      "package:ChemmineR": {
+        "builder": "f35063fbf392d65611a38ca2e280eb3477a825763b9e4ccc742cea8f3dcb3d26",
+        "failures": 1,
+        "last": "2026-12-11"
+      },
+      "package:CompoundDb": {
+        "builder": "f35063fbf392d65611a38ca2e280eb3477a825763b9e4ccc742cea8f3dcb3d26",
+        "failures": 1,
+        "last": "2026-12-11"
+      },
+      "package:GExPipe": {
+        "builder": "f35063fbf392d65611a38ca2e280eb3477a825763b9e4ccc742cea8f3dcb3d26",
+        "failures": 1,
+        "last": "2026-12-10"
+      },
+      "package:ISAnalytics": {
+        "builder": "f35063fbf392d65611a38ca2e280eb3477a825763b9e4ccc742cea8f3dcb3d26",
+        "failures": 1,
+        "last": "2026-12-10"
+      },
+      "package:MetID": {
+        "builder": "f35063fbf392d65611a38ca2e280eb3477a825763b9e4ccc742cea8f3dcb3d26",
+        "failures": 1,
+        "last": "2026-12-11"
+      },
+      "package:MetMashR": {
+        "builder": "f35063fbf392d65611a38ca2e280eb3477a825763b9e4ccc742cea8f3dcb3d26",
+        "failures": 1,
+        "last": "2026-12-11"
+      },
+      "package:MetaboAnnotation": {
+        "builder": "f35063fbf392d65611a38ca2e280eb3477a825763b9e4ccc742cea8f3dcb3d26",
+        "failures": 1,
+        "last": "2026-12-12"
+      },
+      "package:SBGNview": {
+        "builder": "f35063fbf392d65611a38ca2e280eb3477a825763b9e4ccc742cea8f3dcb3d26",
+        "failures": 1,
+        "last": "2026-12-10"
+      },
+      "package:STRprofilerR": {
+        "builder": "f35063fbf392d65611a38ca2e280eb3477a825763b9e4ccc742cea8f3dcb3d26",
+        "failures": 1,
+        "last": "2026-12-10"
+      },
+      "package:atacInferCnv": {
+        "builder": "f35063fbf392d65611a38ca2e280eb3477a825763b9e4ccc742cea8f3dcb3d26",
+        "failures": 1,
+        "last": "2026-12-10"
+      },
+      "package:bioassayR": {
+        "builder": "f35063fbf392d65611a38ca2e280eb3477a825763b9e4ccc742cea8f3dcb3d26",
+        "failures": 1,
+        "last": "2026-12-11"
+      },
+      "package:cola": {
+        "builder": "f35063fbf392d65611a38ca2e280eb3477a825763b9e4ccc742cea8f3dcb3d26",
+        "failures": 1,
+        "last": "2026-12-11"
+      },
+      "package:customCMPdb": {
+        "builder": "f35063fbf392d65611a38ca2e280eb3477a825763b9e4ccc742cea8f3dcb3d26",
+        "failures": 1,
+        "last": "2026-12-11"
+      },
+      "package:eiR": {
+        "builder": "f35063fbf392d65611a38ca2e280eb3477a825763b9e4ccc742cea8f3dcb3d26",
+        "failures": 1,
+        "last": "2026-12-11"
+      },
+      "package:enrichplot": {
+        "builder": "f35063fbf392d65611a38ca2e280eb3477a825763b9e4ccc742cea8f3dcb3d26",
+        "failures": 1,
+        "last": "2026-12-10"
+      },
+      "package:fmcsR": {
+        "builder": "f35063fbf392d65611a38ca2e280eb3477a825763b9e4ccc742cea8f3dcb3d26",
+        "failures": 1,
+        "last": "2026-12-11"
+      },
+      "package:infercnv": {
+        "builder": "f35063fbf392d65611a38ca2e280eb3477a825763b9e4ccc742cea8f3dcb3d26",
+        "failures": 1,
+        "last": "2026-12-10"
+      },
+      "package:martini": {
+        "builder": "f35063fbf392d65611a38ca2e280eb3477a825763b9e4ccc742cea8f3dcb3d26",
+        "failures": 1,
+        "last": "2026-12-10"
+      },
+      "package:orthogene": {
+        "builder": "f35063fbf392d65611a38ca2e280eb3477a825763b9e4ccc742cea8f3dcb3d26",
+        "failures": 1,
+        "last": "2026-12-10"
+      },
+      "package:postNet": {
+        "builder": "f35063fbf392d65611a38ca2e280eb3477a825763b9e4ccc742cea8f3dcb3d26",
+        "failures": 1,
+        "last": "2026-12-10"
+      },
+      "package:scRepertoire": {
+        "builder": "f35063fbf392d65611a38ca2e280eb3477a825763b9e4ccc742cea8f3dcb3d26",
+        "failures": 1,
+        "last": "2026-12-10"
+      },
+      "package:simplifyEnrichment": {
+        "builder": "f35063fbf392d65611a38ca2e280eb3477a825763b9e4ccc742cea8f3dcb3d26",
+        "failures": 1,
+        "last": "2026-12-11"
+      },
+      "package:spatialHeatmap": {
+        "builder": "f35063fbf392d65611a38ca2e280eb3477a825763b9e4ccc742cea8f3dcb3d26",
+        "failures": 1,
+        "last": "2026-12-10"
+      }
+    },
+    "release/bioconductor": {
+      "package:CNVrd2": {
+        "builder": "f35063fbf392d65611a38ca2e280eb3477a825763b9e4ccc742cea8f3dcb3d26",
+        "failures": 2,
+        "last": "2026-12-10"
+      },
+      "package:Cepo": {
+        "builder": "f35063fbf392d65611a38ca2e280eb3477a825763b9e4ccc742cea8f3dcb3d26",
+        "failures": 2,
+        "last": "2026-12-10"
+      },
+      "package:HiLDA": {
+        "builder": "f35063fbf392d65611a38ca2e280eb3477a825763b9e4ccc742cea8f3dcb3d26",
+        "failures": 2,
+        "last": "2026-12-10"
+      },
+      "package:RbowtieCuda": {
+        "builder": "f35063fbf392d65611a38ca2e280eb3477a825763b9e4ccc742cea8f3dcb3d26",
+        "failures": 1,
+        "last": "2026-12-10"
+      },
+      "package:SynExtend": {
+        "builder": "f35063fbf392d65611a38ca2e280eb3477a825763b9e4ccc742cea8f3dcb3d26",
+        "failures": 2,
+        "last": "2026-12-10"
+      },
+      "package:anansi": {
+        "builder": "f35063fbf392d65611a38ca2e280eb3477a825763b9e4ccc742cea8f3dcb3d26",
+        "failures": 2,
+        "last": "2026-12-10"
+      },
+      "package:atacInferCnv": {
+        "builder": "f35063fbf392d65611a38ca2e280eb3477a825763b9e4ccc742cea8f3dcb3d26",
+        "failures": 2,
+        "last": "2026-12-10"
+      },
+      "package:ccImpute": {
+        "builder": "f35063fbf392d65611a38ca2e280eb3477a825763b9e4ccc742cea8f3dcb3d26",
+        "failures": 2,
+        "last": "2026-12-10"
+      },
+      "package:cellchatr": {
+        "builder": "f35063fbf392d65611a38ca2e280eb3477a825763b9e4ccc742cea8f3dcb3d26",
+        "failures": 2,
+        "last": "2026-12-10"
+      },
+      "package:immunotation": {
+        "builder": "f35063fbf392d65611a38ca2e280eb3477a825763b9e4ccc742cea8f3dcb3d26",
+        "failures": 2,
+        "last": "2026-12-10"
+      },
+      "package:infercnv": {
+        "builder": "f35063fbf392d65611a38ca2e280eb3477a825763b9e4ccc742cea8f3dcb3d26",
+        "failures": 2,
+        "last": "2026-12-10"
+      },
+      "package:martini": {
+        "builder": "f35063fbf392d65611a38ca2e280eb3477a825763b9e4ccc742cea8f3dcb3d26",
+        "failures": 2,
+        "last": "2026-12-10"
+      },
+      "package:metahdep": {
+        "builder": "f35063fbf392d65611a38ca2e280eb3477a825763b9e4ccc742cea8f3dcb3d26",
+        "failures": 2,
+        "last": "2026-12-10"
+      },
+      "package:scClassify": {
+        "builder": "f35063fbf392d65611a38ca2e280eb3477a825763b9e4ccc742cea8f3dcb3d26",
+        "failures": 2,
+        "last": "2026-12-10"
+      },
+      "package:scMET": {
+        "builder": "f35063fbf392d65611a38ca2e280eb3477a825763b9e4ccc742cea8f3dcb3d26",
+        "failures": 2,
+        "last": "2026-12-10"
+      },
+      "package:selectKSigs": {
+        "builder": "f35063fbf392d65611a38ca2e280eb3477a825763b9e4ccc742cea8f3dcb3d26",
+        "failures": 2,
+        "last": "2026-12-10"
+      }
+    }
+  }
+}
