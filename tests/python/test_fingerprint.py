@@ -20,17 +20,19 @@ ROWS = [
 ]
 
 
-def write_builder(directory, dockerfile=b"FROM x\n", install=b"install\n", resolve=b"resolve\n"):
+def write_builder(directory, dockerfile=b"FROM x\n", install=b"install\n", resolve=b"resolve\n",
+                  sysreqs=b"sysreqs\n"):
     (directory / "Dockerfile").write_bytes(dockerfile)
     (directory / "install.R").write_bytes(install)
     (directory / "resolve.R").write_bytes(resolve)
+    (directory / "sysreqs.sh").write_bytes(sysreqs)
 
 
 class BuilderHashTest(unittest.TestCase):
     def test_hash_of_concatenated_files(self):
         with tempfile.TemporaryDirectory() as tmp:
             write_builder(Path(tmp))
-            expected = hashlib.sha256(b"FROM x\ninstall\nresolve\n").hexdigest()
+            expected = hashlib.sha256(b"FROM x\ninstall\nresolve\nsysreqs\n").hexdigest()
             self.assertEqual(fingerprint.builder_hash(tmp), expected)
 
     def test_every_file_changes_the_hash(self):

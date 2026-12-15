@@ -175,7 +175,8 @@ upstream. The packages listed in `config/mirror-skip.txt` get no copy.
 
 The fingerprint of an image is the SHA-256 of:
 
-- `builder/Dockerfile`, `builder/install.R` and `builder/resolve.R`;
+- `builder/Dockerfile`, `builder/install.R`, `builder/resolve.R` and
+  `builder/sysreqs.sh`;
 - the digest of the base image;
 - the `org.opencontainers.image.source` repository;
 - the canonical spec;
@@ -314,7 +315,7 @@ EOF
 docker run --rm -v "$PWD/builder:/builder:ro" -v "$PWD/work:/work" "$base" \
   Rscript /builder/resolve.R --in=/work/items.json --out=/work/locks.json
 
-cp builder/install.R ctx/
+cp builder/install.R builder/sysreqs.sh ctx/
 jq '.items[0].spec' work/items.json > ctx/spec.json
 jq -r '"package\tversion", (.items.DESeq2.lock[] | "\(.package)\t\(.version)")' \
   work/locks.json > ctx/lock.tsv
@@ -328,7 +329,7 @@ load.
 
 | Path | Contents |
 |---|---|
-| `builder/` | `Dockerfile`, `install.R`, `resolve.R` and `action.yml`, the composite action that builds one batch |
+| `builder/` | `Dockerfile`, `install.R`, `resolve.R`, `sysreqs.sh` (system libraries that some packages need and the base images lack) and `action.yml`, the composite action that builds one batch |
 | `scripts/plan.py` | Build planner |
 | `scripts/build_batch.py` | Resolves, builds and pushes the images of one batch |
 | `scripts/publish.py` | Copies staged package images to their published references |
