@@ -8,9 +8,9 @@
 set -eu
 
 RSVG_PACKAGES="rsvg"
-# Noble's rustc and cargo are 1.75; these packages need a newer Rust.
+# The base images have no Rust compiler.
 RUST_PACKAGES="cellchatr eulerr fru WebGestaltR yaml12"
-# rjags 5 needs JAGS 5; noble has 4.3.2.
+# rjags 5 needs JAGS 5; Ubuntu 26.04 has 4.3.2.
 JAGS_PACKAGES="rjags"
 
 RUST_VERSION=1.97
