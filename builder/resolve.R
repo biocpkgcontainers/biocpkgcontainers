@@ -165,11 +165,63 @@ lock_frame <- function(packages, db, repo_of, cache) {
                stringsAsFactors = FALSE)
 }
 
-resolve_spec <- function(spec, db, base_pkgs, repo_of, max_install, cache, installed) {
+HOLD_COLUMNS <- c("package", "version", "sha256", "used_by", "used_by_version", "requires")
+NO_HOLDS <- as.data.frame(stats::setNames(rep(list(character()), length(HOLD_COLUMNS)), HOLD_COLUMNS))
+
+## CRAN versions to keep back while a package does not build with the current one:
+## package, version, sha256 of its source, the package and version that need it, and
+## the packages that the held version needs and the current one does not.
+read_holds <- function(path) {
+    holds <- utils::read.delim(path, colClasses = "character", na.strings = character())
+    if (!identical(names(holds), HOLD_COLUMNS))
+        stop(path, " has unexpected columns")
+    holds
+}
+
+## Highest version of a package that others in db ask for, or NA.
+required_version <- function(package, users, db) {
+    fields <- as.vector(db[users, c("Depends", "Imports", "LinkingTo")])
+    fields <- fields[!is.na(fields)]
+    pattern <- sprintf("(?:^|,)\\s*%s\\s*\\(>=\\s*([0-9.-]+)\\s*\\)",
+                       gsub(".", "\\.", package, fixed = TRUE))
+    found <- regmatches(fields, regexec(pattern, fields, perl = TRUE))
+    versions <- vapply(found[lengths(found) == 2L], `[[`, character(1L), 2L)
+    if (!length(versions))
+        return(NA_character_)
+    as.character(max(package_version(versions)))
+}
+
+## Holds that apply to a set of packages, at most one per held package. A hold ends
+## when the package that needs it gets a new version. It does not apply when a package
+## asks for a later version than the held one, or when a package it requires is missing.
+active_holds <- function(packages, holds, db) {
+    rows <- match(holds$used_by, rownames(db))
+    active <- holds$package %in% packages & holds$used_by %in% packages &
+        db[rows, "Version"] == holds$used_by_version
+    holds <- holds[which(active), , drop = FALSE]
+    holds <- holds[!duplicated(holds$package), , drop = FALSE]
+    keep <- vapply(seq_len(nrow(holds)), function(i) {
+        version <- holds$version[[i]]
+        required <- required_version(holds$package[[i]], packages, db)
+        requires <- strsplit(holds$requires[[i]], " ", fixed = TRUE)[[1L]]
+        utils::compareVersion(db[holds$package[[i]], "Version"], version) > 0 &&
+            (is.na(required) || utils::compareVersion(required, version) <= 0) &&
+            all(requires %in% c(rownames(db), base_packages()))
+    }, logical(1L))
+    holds[keep, , drop = FALSE]
+}
+
+resolve_spec <- function(spec, db, base_pkgs, repo_of, max_install, cache, installed, holds = NO_HOLDS) {
     expanded <- expand_entries(spec_entries(spec), db, base_pkgs, cache)
     closures <- strong_closures(expanded$roots, db, cache)
     needed <- unique(c(expanded$selected, unlist(closures, use.names = FALSE)))
     needed <- needed[!needed %in% base_pkgs]
+    held <- active_holds(needed[in_db(needed, cache)], holds, db)
+    required <- unlist(strsplit(held$requires, " ", fixed = TRUE))
+    if (length(required)) {
+        closures <- c(closures, strong_closures(setdiff(required, names(closures)), db, cache))
+        needed <- setdiff(union(needed, c(required, unlist(closures[required], use.names = FALSE))), base_pkgs)
+    }
     missing <- needed[!in_db(needed, cache)]
     if (length(missing)) {
         root <- Find(function(r) missing[[1L]] %in% closures[[r]], names(closures))
@@ -187,7 +239,9 @@ resolve_spec <- function(spec, db, base_pkgs, repo_of, max_install, cache, insta
     if (length(needed) > max_install)
         item_error("%d packages to install, more than the limit of %d",
                    length(needed), max_install)
-    list(lock = lock_frame(sort(needed, method = "radix"), db, repo_of, cache),
+    lock <- lock_frame(sort(needed, method = "radix"), db, repo_of, cache)
+    lock$version[match(held$package, lock$package)] <- held$version
+    list(lock = lock,
          dropped = sort(unique(expanded$dropped), method = "radix"))
 }
 
@@ -208,7 +262,8 @@ prefetch <- function(items, db, base_pkgs, cache) {
 ## Resolves every item; repo_of maps each package of db to its repository name and
 ## installed lists the packages of the base image.
 resolve_items <- function(items, db, base_pkgs, repo_of,
-                          max_install = DEFAULT_MAX_INSTALL, installed = base_pkgs) {
+                          max_install = DEFAULT_MAX_INSTALL, installed = base_pkgs,
+                          holds = NO_HOLDS) {
     keys <- vapply(items, function(i) i$key, character(1L))
     if (anyDuplicated(keys))
         stop("duplicate item key: ", keys[anyDuplicated(keys)])
@@ -218,7 +273,7 @@ resolve_items <- function(items, db, base_pkgs, repo_of,
     results <- lapply(items, function(item) {
         tryCatch({
             r <- resolve_spec(item$spec, db, base_pkgs, repo_of, max_install, cache,
-                              union(base_pkgs, installed))
+                              union(base_pkgs, installed), holds)
             list(ok = TRUE, error = NULL, lock = r$lock, dropped = r$dropped)
         }, item_error = function(e) {
             list(ok = FALSE, error = conditionMessage(e), lock = empty_lock(),
@@ -282,6 +337,10 @@ add_apt_versions <- function(results, candidates_of = apt_candidates) {
         result$lock$apt <- apt_versions(result$lock, candidates)
         result
     })
+}
+
+script_dir <- function() {
+    dirname(sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE)[[1L]]))
 }
 
 uses_apt <- function() {
@@ -361,9 +420,12 @@ main <- function(args = commandArgs(trailingOnly = TRUE)) {
     items <- read_items(opts[["in"]])
     max_install <- max_install_option(opts[["max-install"]])
     db <- utils::available.packages(repos = repos)
+    apt <- uses_apt()
+    ## Debian binaries are installed at their candidate version only.
+    holds <- if (apt) NO_HOLDS else read_holds(file.path(script_dir(), "holds.tsv"))
     results <- resolve_items(items, db, base_packages(), repo_names(db, repos), max_install,
-                             rownames(utils::installed.packages()))
-    if (uses_apt()) {
+                             rownames(utils::installed.packages()), holds)
+    if (apt) {
         refresh_apt()
         results <- add_apt_versions(results)
     }

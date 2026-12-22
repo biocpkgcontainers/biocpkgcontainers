@@ -245,3 +245,38 @@ rs$write_json(list(items = rs$as_json_items(with_apt)), out)
 parsed <- jsonlite::fromJSON(out, simplifyVector = FALSE)
 stopifnot(identical(parsed$items$a$lock[[2L]]$apt, ""), identical(parsed$items$u$lock, list()))
 unlink(out)
+
+## Holds: an older version while the package that needs it has the named version.
+hold <- function(package, version, used_by, used_by_version, requires = "")
+    data.frame(package = package, version = version, sha256 = "", used_by = used_by,
+               used_by_version = used_by_version, requires = requires)
+held_lock <- function(holds, ..., db = DB)
+    rs$resolve_items(list(item("h", ...)), db, BASE, REPO_OF, installed = BASE, holds = holds)$h$lock
+version_of <- function(lock, package) lock$version[match(package, lock$package)]
+
+aa <- list("Aa", TRUE, FALSE)
+lock <- held_lock(hold("Cc", "0.2", "Aa", "1.0"), aa)
+stopifnot(identical(lock$package, c("Aa", "Bb", "Cc", "Dd")), identical(version_of(lock, "Cc"), "0.2"))
+stopifnot(identical(version_of(lock, "Dd"), "1.2"))
+## Another version of that package, or a lock without it, ends the hold.
+stopifnot(identical(version_of(held_lock(hold("Cc", "0.2", "Aa", "1.1"), aa), "Cc"), "0.3-1"))
+stopifnot(identical(version_of(held_lock(hold("Cc", "0.2", "Aa", "1.0"), list("Bb", TRUE, FALSE)), "Cc"), "0.3-1"))
+stopifnot(identical(version_of(held_lock(hold("Cc", "0.2", "NotInDb", "1.0"), aa), "Cc"), "0.3-1"))
+## A hold never raises a version.
+stopifnot(identical(version_of(held_lock(hold("Cc", "0.4", "Aa", "1.0"), aa), "Cc"), "0.3-1"))
+## Only the first of several holds of a package applies.
+stopifnot(identical(version_of(held_lock(rbind(hold("Cc", "0.2", "Aa", "1.0"), hold("Cc", "0.2", "Bb", "2.1")), aa),
+                               "Cc"), "0.2"))
+## A package that asks for a later version wins; one that the held version satisfies does not.
+newer <- DB
+newer["Bb", "Imports"] <- "stats,\nCc (>= 0.3)"
+stopifnot(identical(version_of(held_lock(hold("Cc", "0.2", "Aa", "1.0"), aa, db = newer), "Cc"), "0.3-1"))
+newer["Bb", "Imports"] <- "stats, Cc (>= 0.2)"
+stopifnot(identical(version_of(held_lock(hold("Cc", "0.2", "Aa", "1.0"), aa, db = newer), "Cc"), "0.2"))
+## Packages that only the held version needs are added with their dependencies.
+lock <- held_lock(hold("Cc", "0.2", "Aa", "1.0", "Ee stats"), aa)
+stopifnot(identical(lock$package, c("Aa", "Bb", "Cc", "Dd", "Ee", "Gg")))
+lock <- held_lock(hold("Cc", "0.2", "Aa", "1.0", "Gone"), aa)
+stopifnot(identical(lock$package, c("Aa", "Bb", "Cc", "Dd")), identical(version_of(lock, "Cc"), "0.3-1"))
+## The table in the repository is readable.
+stopifnot(nrow(rs$read_holds(locate_builder_file("holds.tsv"))) > 0L)

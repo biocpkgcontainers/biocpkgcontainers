@@ -24,7 +24,7 @@ LABEL org.opencontainers.image.source="${BPC_SOURCE}" \
       org.biocpkgcontainers.variant="${BPC_VARIANT}" \
       org.biocpkgcontainers.base="${BASE_IMAGE}"
 
-COPY install.R sysreqs.sh lock.tsv spec.json /tmp/biocpkgcontainers/
+COPY install.R sysreqs.sh holds.tsv lock.tsv spec.json /tmp/biocpkgcontainers/
 
 RUN sh /tmp/biocpkgcontainers/sysreqs.sh /tmp/biocpkgcontainers/lock.tsv \
     && Rscript /tmp/biocpkgcontainers/install.R /tmp/biocpkgcontainers \

@@ -175,8 +175,8 @@ upstream. The packages listed in `config/mirror-skip.txt` get no copy.
 
 The fingerprint of an image is the SHA-256 of:
 
-- `builder/Dockerfile`, `builder/install.R`, `builder/resolve.R` and
-  `builder/sysreqs.sh`;
+- `builder/Dockerfile`, `builder/install.R`, `builder/resolve.R`,
+  `builder/sysreqs.sh` and `builder/holds.tsv`;
 - the digest of the base image;
 - the `org.opencontainers.image.source` repository;
 - the canonical spec;
@@ -201,6 +201,17 @@ beyond `batching.max_jobs` (250) wait for the next run. After `n` consecutive
 failed builds an image waits 2^(n-1) days, at most 16, before it is built
 again; a change to the builder files, or a run with `force` or `ids`, retries
 it at once.
+
+### Held packages
+
+`builder/holds.tsv` lists CRAN packages installed at an older version because a
+Bioconductor package does not build with the current one. Each row has the held
+`package` and `version`, the `sha256` of its source in the CRAN archive, the
+package and version that need it (`used_by`, `used_by_version`), and the
+packages that only the held version `requires`. A hold applies to the images
+that contain `used_by` at `used_by_version`, so it ends when that package is
+updated. It does not apply when another package in the image asks for a later
+version, or on `bioc2u`.
 
 ## Workflows
 
@@ -317,7 +328,7 @@ EOF
 docker run --rm -v "$PWD/builder:/builder:ro" -v "$PWD/work:/work" "$base" \
   Rscript /builder/resolve.R --in=/work/items.json --out=/work/locks.json
 
-cp builder/install.R builder/sysreqs.sh ctx/
+cp builder/install.R builder/sysreqs.sh builder/holds.tsv ctx/
 jq '.items[0].spec' work/items.json > ctx/spec.json
 jq -r '"package\tversion", (.items.DESeq2.lock[] | "\(.package)\t\(.version)")' \
   work/locks.json > ctx/lock.tsv
@@ -331,7 +342,7 @@ load.
 
 | Path | Contents |
 |---|---|
-| `builder/` | `Dockerfile`, `install.R`, `resolve.R`, `sysreqs.sh` (system libraries that some packages need and the base images lack) and `action.yml`, the composite action that builds one batch |
+| `builder/` | `Dockerfile`, `install.R`, `resolve.R`, `sysreqs.sh` (system libraries that some packages need and the base images lack), `holds.tsv` (packages kept at an older version) and `action.yml`, the composite action that builds one batch |
 | `scripts/plan.py` | Build planner |
 | `scripts/build_batch.py` | Resolves, builds and pushes the images of one batch |
 | `scripts/publish.py` | Copies staged package images to their published references |

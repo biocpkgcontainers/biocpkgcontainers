@@ -6,7 +6,7 @@ from pathlib import Path
 from .spec import canonical
 
 LABEL = "org.biocpkgcontainers.fingerprint"
-BUILDER_FILES = ("Dockerfile", "install.R", "resolve.R", "sysreqs.sh")
+BUILDER_FILES = ("Dockerfile", "install.R", "resolve.R", "sysreqs.sh", "holds.tsv")
 BINARY_REPOS = ("BioCcontainers", "CRAN")
 
 

@@ -301,7 +301,7 @@ class BatchBuilder:
     def _write_context(self, context, item, rows):
         shutil.rmtree(context, ignore_errors=True)
         context.mkdir(parents=True)
-        for name in ("install.R", "sysreqs.sh"):
+        for name in ("install.R", "sysreqs.sh", "holds.tsv"):
             shutil.copyfile(self.builder_dir / name, context / name)
         lines = ["package\tversion"] + [f"{row['package']}\t{row['version']}" for row in rows]
         (context / "lock.tsv").write_text("\n".join(lines) + "\n", encoding="utf-8")

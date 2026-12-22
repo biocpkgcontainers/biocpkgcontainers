@@ -230,11 +230,12 @@ class BuildBatchTest(unittest.TestCase):
         docker = FakeDocker(locks())
         self.run_batch(docker, FakeRegistry())
         context = docker.contexts[PACKAGE_REFS[0]]
-        self.assertEqual(set(context), {"install.R", "sysreqs.sh", "lock.tsv", "spec.json"})
+        self.assertEqual(set(context), {"install.R", "sysreqs.sh", "holds.tsv", "lock.tsv", "spec.json"})
         self.assertEqual(context["lock.tsv"], "package\tversion\nBiocGenerics\t0.56.0\nDESeq2\t1.50.0\n")
         self.assertEqual(context["spec.json"], spec.canonical(spec.package_spec("DESeq2")) + "\n")
         self.assertEqual(context["install.R"], (BUILDER / "install.R").read_text())
         self.assertEqual(context["sysreqs.sh"], (BUILDER / "sysreqs.sh").read_text())
+        self.assertEqual(context["holds.tsv"], (BUILDER / "holds.tsv").read_text())
 
     def test_not_strict(self):
         docker = FakeDocker(locks())

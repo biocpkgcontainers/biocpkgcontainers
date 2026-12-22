@@ -15,11 +15,15 @@ locate_builder_file <- function(name) {
 ins <- new.env()
 source(locate_builder_file("install.R"), local = ins)
 
+HOLDS <- c("package\tversion\tsha256\tused_by\tused_by_version\trequires",
+           "b\t2.0\tb0\tuser1\t1.0\t", "b\t2.0\tb0\tuser2\t1.0\t", "c\t1.4\tc0\tuser1\t1.0\tx y")
+
 write_context <- function(lock_lines, spec_json) {
     dir <- tempfile("context")
     dir.create(dir)
     writeLines(lock_lines, file.path(dir, "lock.tsv"))
     writeLines(spec_json, file.path(dir, "spec.json"))
+    writeLines(HOLDS, file.path(dir, "holds.tsv"))
     dir
 }
 
@@ -39,6 +43,47 @@ stopifnot(identical(ins$todo_packages(lock, installed), c("b", "d", "e")))
 stopifnot(identical(ins$missing_packages(lock, installed), "e"))
 stopifnot(identical(ins$todo_packages(lock[0, ], installed), character()))
 stopifnot(identical(ins$todo_packages(lock, character()), lock$package))
+## A held package is also replaced when a higher version is installed.
+stopifnot(identical(ins$todo_packages(lock, installed, "c"), c("b", "c", "d", "e")))
+stopifnot(identical(ins$todo_packages(lock, installed, "a"), c("b", "d", "e")))
+
+## Held packages: those locked at the version of a hold, once each.
+held <- ins$held_packages(lock, file.path(context, "holds.tsv"))
+stopifnot(identical(names(held), c("package", "version", "sha256")))
+stopifnot(identical(held$package, "b"), identical(held$version, "2.0"), identical(held$sha256, "b0"))
+
+## The held version is the only one that available.packages() returns.
+make_source <- function(name, version, contrib) {
+    src <- file.path(tempfile("src"), name)
+    dir.create(src, recursive = TRUE)
+    dir.create(contrib, recursive = TRUE, showWarnings = FALSE)
+    writeLines(c(paste("Package:", name), paste("Version:", version)), file.path(src, "DESCRIPTION"))
+    path <- file.path(contrib, sprintf("%s_%s.tar.gz", name, version))
+    owd <- setwd(dirname(src))
+    on.exit(setwd(owd))
+    utils::tar(path, name, compression = "gzip", tar = "internal")
+    path
+}
+upstream <- tempfile("upstream")
+for (p in list(c("heldpkg", "2.0"), c("otherpkg", "3.0")))
+    make_source(p[[1L]], p[[2L]], utils::contrib.url(upstream, "source"))
+tools::write_PACKAGES(utils::contrib.url(upstream, "source"), type = "source")
+archived <- make_source("heldpkg", "1.5", tempfile("archive"))
+fetch <- function(package, version, dir) {
+    stopifnot(identical(c(package, version), c("heldpkg", "1.5")))
+    dest <- file.path(dir, basename(archived))
+    file.copy(archived, dest)
+    dest
+}
+one <- data.frame(package = "heldpkg", version = "1.5", sha256 = unname(tools::sha256sum(archived)))
+filters <- getOption("available_packages_filters")
+repository <- ins$use_held(one, fetch)
+db <- utils::available.packages(repos = c(repository, paste0("file://", normalizePath(upstream))), type = "source")
+options(available_packages_filters = filters)
+stopifnot(identical(unname(db[c("heldpkg", "otherpkg"), "Version"]), c("1.5", "3.0")), nrow(db) == 2L)
+one$sha256 <- strrep("0", 64L)
+stopifnot(inherits(try(ins$use_held(one, fetch), silent = TRUE), "try-error"))
+stopifnot(identical(ins$use_held(one[0L, ]), character()))
 
 ## Installed versions come from the first library that has a package.
 versions <- ins$installed_versions()
@@ -67,15 +112,15 @@ stopifnot(identical(readLines(file.path(report_dir, "lock.tsv")), readLines(file
 calls <- list()
 real_installed_versions <- ins$installed_versions
 ins$installed_versions <- function() c(zz = "1.0")
-ins$install <- function(packages) calls[[length(calls) + 1L]] <<- packages
-ins$install_lock(data.frame(package = c("IRanges", "S4Vectors", "zz"), version = "1.0"))
+ins$install <- function(packages, ...) calls[[length(calls) + 1L]] <<- packages
+ins$install_lock(data.frame(package = c("IRanges", "S4Vectors", "zz"), version = "1.0"), held[0L, ])
 stopifnot(identical(calls, list(c("IRanges", "S4Vectors"), c("IRanges", "S4Vectors"))))
 ins$installed_versions <- real_installed_versions
 
 ## main(): strict mode decides the exit status; installs are stubbed.
 ins$configure <- function() invisible()
 installs <- list()
-ins$install <- function(packages) installs[[length(installs) + 1L]] <<- packages
+ins$install <- function(packages, ...) installs[[length(installs) + 1L]] <<- packages
 
 have <- ins$installed_versions()[["jsonlite"]]
 ok_context <- write_context(c("package\tversion", paste0("jsonlite\t", have)),

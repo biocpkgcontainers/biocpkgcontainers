@@ -4,16 +4,60 @@
 #
 #   Rscript install.R <context dir>
 #
-# The context directory holds lock.tsv (package, version) and spec.json.
+# The context directory holds lock.tsv (package, version), holds.tsv and spec.json.
 # STRICT=0 keeps the image when packages are missing or fail to load.
 
 DEFAULT_REPORT_DIR <- "/usr/local/share/biocpkgcontainers"
+CRAN_ARCHIVE <- "https://cloud.r-project.org/src/contrib/Archive"
+DOWNLOAD_ATTEMPTS <- 3L
 
 read_lock <- function(path) {
     lock <- utils::read.delim(path, colClasses = "character", na.strings = character())
     if (!identical(names(lock), c("package", "version")))
         stop(path, " must have the columns package and version")
     lock
+}
+
+## Packages of the lock that resolve.R kept back, with the checksum of their source.
+held_packages <- function(lock, path) {
+    holds <- utils::read.delim(path, colClasses = "character", na.strings = character())
+    held <- paste(holds$package, holds$version) %in% paste(lock$package, lock$version)
+    unique(holds[held, c("package", "version", "sha256")])
+}
+
+fetch_archived <- function(package, version, dir) {
+    file <- sprintf("%s_%s.tar.gz", package, version)
+    dest <- file.path(dir, file)
+    url <- paste(CRAN_ARCHIVE, package, file, sep = "/")
+    for (attempt in seq_len(DOWNLOAD_ATTEMPTS)) {
+        status <- try(utils::download.file(url, dest, mode = "wb", quiet = TRUE), silent = TRUE)
+        if (identical(as.integer(status), 0L))
+            return(dest)
+        Sys.sleep(10 * attempt)
+    }
+    stop("cannot download ", url)
+}
+
+## A local repository of the held packages, and a filter that hides their other versions.
+use_held <- function(held, fetch = fetch_archived) {
+    if (!nrow(held))
+        return(character())
+    message("held back: ", paste(held$package, held$version, collapse = ", "))
+    root <- file.path(tempdir(), "held")
+    contrib <- utils::contrib.url(root, "source")
+    dir.create(contrib, recursive = TRUE, showWarnings = FALSE)
+    for (i in seq_len(nrow(held))) {
+        path <- fetch(held$package[[i]], held$version[[i]], contrib)
+        if (!identical(unname(tools::sha256sum(path)), held$sha256[[i]]))
+            stop("unexpected checksum of ", basename(path))
+    }
+    tools::write_PACKAGES(contrib, type = "source")
+    only_held <- function(db) {
+        row <- match(db[, "Package"], held$package)
+        db[is.na(row) | db[, "Version"] == held$version[row], , drop = FALSE]
+    }
+    options(available_packages_filters = list("R_version", "OS_type", "subarch", only_held, "duplicates"))
+    paste0("file://", normalizePath(root))
 }
 
 ## jsonlite is not part of every base image; a missing copy goes to a temporary library.
@@ -38,35 +82,38 @@ installed_versions <- function() {
     stats::setNames(ip[, "Version"], ip[, "Package"])
 }
 
-## Lock packages that are not installed, or installed at a lower version.
-todo_packages <- function(lock, installed) {
+## Lock packages that are not installed, or installed at a lower version. Held packages
+## are also replaced when they are installed at a higher version.
+todo_packages <- function(lock, installed, held = character()) {
     have <- unname(installed[lock$package])
     older <- vapply(seq_along(have), function(i) {
         !is.na(have[[i]]) && utils::compareVersion(have[[i]], lock$version[[i]]) < 0
     }, logical(1L))
-    lock$package[is.na(have) | older]
+    newer <- lock$package %in% held & !is.na(have) & have != lock$version
+    lock$package[is.na(have) | older | newer]
 }
 
 missing_packages <- function(lock, installed) {
     lock$package[!lock$package %in% names(installed)]
 }
 
-install <- function(packages) {
-    try(BiocManager::install(packages, dependencies = FALSE, update = FALSE,
+install <- function(packages, site_repository = character()) {
+    try(BiocManager::install(packages, site_repository = site_repository, dependencies = FALSE, update = FALSE,
                              ask = FALSE, force = TRUE))
 }
 
-install_lock <- function(lock) {
-    todo <- todo_packages(lock, installed_versions())
+install_lock <- function(lock, held) {
+    todo <- todo_packages(lock, installed_versions(), held$package)
     message(sprintf("installing %d of %d packages", length(todo), nrow(lock)))
     if (!length(todo))
         return(invisible())
-    install(todo)
+    site_repository <- use_held(held)
+    install(todo, site_repository)
     retry <- missing_packages(lock, installed_versions())
     if (length(retry)) {
         message("retrying ", paste(retry, collapse = ", "))
         ## One call, so that dependencies are installed before the packages that need them.
-        install(retry)
+        install(retry, site_repository)
     }
 }
 
@@ -115,7 +162,7 @@ main <- function(args = commandArgs(trailingOnly = TRUE)) {
     lock <- read_lock(file.path(context, "lock.tsv"))
     entries <- read_spec_entries(file.path(context, "spec.json"))
 
-    install_lock(lock)
+    install_lock(lock, held_packages(lock, file.path(context, "holds.tsv")))
     installed <- installed_versions()
     missing <- missing_packages(lock, installed)
     failures <- load_failures(entries)
