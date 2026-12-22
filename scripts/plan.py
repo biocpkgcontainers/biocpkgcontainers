@@ -136,7 +136,8 @@ class Planner:
         for target in targets:
             for items in batching.pack(target.pop("stale"), self.max_weight, self.max_items):
                 batches.append({"target": target, "items": items})
-        kept, deferred = batching.cap(batching.prioritise(batches), self.max_jobs)
+        kept, deferred = batching.cap(batching.prioritise(batches), self.max_jobs,
+                                      self.config["batching"]["retry_jobs"], _is_retry)
         for batch in deferred:
             batch["target"]["deferred"] += len(batch["items"])
         if deferred:
@@ -457,6 +458,11 @@ def warn(message):
 
 def _warning_prefix():
     return "::warning::" if os.environ.get("GITHUB_ACTIONS") == "true" else "warning: "
+
+
+def _is_retry(batch):
+    """Whether a batch holds images whose last build failed; batches never mix priorities."""
+    return batch["items"][0]["priority"] % KIND_OFFSET["combo"] == FAILED
 
 
 def _staleness(found, planned, force):

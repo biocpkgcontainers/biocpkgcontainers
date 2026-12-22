@@ -92,6 +92,10 @@ class ValidateTest(unittest.TestCase):
         self.assertInvalid(lambda c: c["batching"].update(request_max_jobs=257))
         self.assertInvalid(lambda c: c["batching"].pop("request_max_parallel"))
 
+    def test_retry_jobs_within_max_jobs(self):
+        self.assertInvalid(lambda c: c["batching"].pop("retry_jobs"))
+        self.assertInvalid(lambda c: c["batching"].update(retry_jobs=c["batching"]["max_jobs"] + 1))
+
     def test_state_branch(self):
         self.assertInvalid(lambda c: c["github"].update(state_branch="state branch"))
         self.assertInvalid(lambda c: c["github"].pop("state_branch"))

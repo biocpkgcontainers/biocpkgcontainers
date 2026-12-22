@@ -197,7 +197,8 @@ image under the package's repository.
 Images are packed into batches by estimated build cost, one build job per
 batch: package images before combination images and, within each kind, new
 images first, then outdated ones, then those whose last build failed. Batches
-beyond `batching.max_jobs` (250) wait for the next run. After `n` consecutive
+beyond `batching.max_jobs` (250) wait for the next run; up to
+`batching.retry_jobs` (25) of the jobs go to images whose last build failed. After `n` consecutive
 failed builds an image waits 2^(n-1) days, at most 16, before it is built
 again; a change to the builder files, or a run with `force` or `ids`, retries
 it at once.

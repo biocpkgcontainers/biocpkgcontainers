@@ -50,8 +50,10 @@ def validate(config):
             isinstance(n, str) and spec.NAME_RE.fullmatch(n) for n in skipped):
         raise ConfigError("package_skip must list package names")
     _positive_ints(config, "limits", ("max_selected", "max_install", "max_targets"))
-    _positive_ints(config, "batching", ("max_weight", "max_items", "max_jobs", "max_parallel",
+    _positive_ints(config, "batching", ("max_weight", "max_items", "max_jobs", "retry_jobs", "max_parallel",
                                         "request_max_jobs", "request_max_parallel"))
+    if config["batching"]["retry_jobs"] > config["batching"]["max_jobs"]:
+        raise ConfigError("batching.retry_jobs must not exceed batching.max_jobs")
     for key in ("max_jobs", "request_max_jobs"):
         if config["batching"][key] > 256:
             raise ConfigError(f"batching.{key} must not exceed 256, the matrix limit")

@@ -497,6 +497,13 @@ class FailureTest(PlanTestCase):
         self.assertEqual(order[-2:], [("release/bioconductor", "package:limma"),
                                       ("release/bioconductor", f"combo:{COMBO_ID}")])
 
+    def test_due_failure_has_reserved_jobs(self):
+        path = self.write_failures({"package:limma": self.record("2026-10-02")})
+        arguments = ("--scope", "packages", "--failures", path, "--max-items", "1", "--max-jobs", "2")
+        self.assertEqual(self.run_plan(*arguments), 0, self.stderr)
+        self.assertEqual(len(self.planned()), 2)
+        self.assertIn(("release/bioconductor", "package:limma"), self.planned())
+
     def test_builder_change_retries_at_once(self):
         path = self.write_failures({"package:limma": self.record("2026-10-06", builder="c" * 64)})
         self.assertEqual(self.run_plan("--failures", path), 0, self.stderr)

@@ -72,9 +72,28 @@ class OrderTest(unittest.TestCase):
         self.assertEqual([b["name"] for b in deferred], ["3", "4"])
         self.assertEqual(batching.cap(batches, 10), (batches, []))
 
+    def capped(self, names, max_jobs, reserved):
+        """Names of the kept and deferred batches; names that start with f have reserved jobs."""
+        batches = [self.batch(name) for name in names]
+        parts = batching.cap(batches, max_jobs, reserved, lambda b: b["name"].startswith("f"))
+        return tuple([b["name"] for b in part] for part in parts)
+
+    def test_cap_reserves_jobs(self):
+        names = ["n1", "r1", "r2", "r3", "f1", "f2", "f3"]
+        self.assertEqual(self.capped(names, 4, 2), (["n1", "r1", "f1", "f2"], ["r2", "r3", "f3"]))
+        self.assertEqual(self.capped(names, 4, 0), (["n1", "r1", "r2", "r3"], ["f1", "f2", "f3"]))
+        self.assertEqual(self.capped(names, 2, 5), (["f1", "f2"], ["n1", "r1", "r2", "r3", "f3"]))
+
+    def test_unused_reserved_jobs_go_to_other_batches(self):
+        self.assertEqual(self.capped(["n1", "r1", "r2", "f1"], 3, 2), (["n1", "r1", "f1"], ["r2"]))
+        self.assertEqual(self.capped(["n1", "r1", "r2"], 2, 2), (["n1", "r1"], ["r2"]))
+        self.assertEqual(self.capped(["n1", "f1", "f2", "f3"], 3, 1), (["n1", "f1", "f2"], ["f3"]))
+        self.assertEqual(self.capped(["n1", "f1"], 5, 1), (["n1", "f1"], []))
+
     def test_cap_rejects_negative(self):
-        with self.assertRaises(ValueError):
-            batching.cap([], -1)
+        for arguments in ((-1,), (1, -1)):
+            with self.assertRaises(ValueError):
+                batching.cap([], *arguments)
 
 
 if __name__ == "__main__":

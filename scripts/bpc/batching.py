@@ -22,11 +22,19 @@ def prioritise(batches):
     return sorted(batches, key=lambda b: min(i["priority"] for i in b["items"]))
 
 
-def cap(batches, max_jobs):
-    """Split batches into those that run now and those deferred to a later run."""
-    if max_jobs < 0:
-        raise ValueError("max_jobs must not be negative")
-    return batches[:max_jobs], batches[max_jobs:]
+def cap(batches, max_jobs, reserved=0, reserved_for=lambda batch: False):
+    """Split batches into those that run now and those deferred to a later run.
+
+    Up to reserved of the max_jobs go to the batches that reserved_for selects,
+    in place of the least urgent other ones.
+    """
+    if max_jobs < 0 or reserved < 0:
+        raise ValueError("max_jobs and reserved must not be negative")
+    selected = [i for i, b in enumerate(batches) if reserved_for(b)][:min(reserved, max_jobs)]
+    others = [i for i in range(len(batches)) if i not in selected][:max_jobs - len(selected)]
+    kept = {*selected, *others}
+    return ([b for i, b in enumerate(batches) if i in kept],
+            [b for i, b in enumerate(batches) if i not in kept])
 
 
 def _ffd(items, max_weight, max_items):

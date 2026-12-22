@@ -54,6 +54,7 @@
     "max_weight": 2000,
     "max_items": 20,
     "max_jobs": 250,
+    "retry_jobs": 25,
     "max_parallel": 16,
     "request_max_jobs": 20,
     "request_max_parallel": 4
