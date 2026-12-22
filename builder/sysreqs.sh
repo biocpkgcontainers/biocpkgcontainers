@@ -18,6 +18,8 @@ JAGS_VERSION=5.0.3
 JAGS_SHA256=008af6ef47bc0e4407fc038f25f77dcb8c2fc561f93cd566f0a7411eab5f00a2
 JAGS_URL="https://downloads.sourceforge.net/project/mcmc-jags/JAGS/5.x/Source/JAGS-${JAGS_VERSION}.tar.gz"
 
+APT_ATTEMPTS=5
+
 apt_updated=0
 
 uses() {
@@ -37,9 +39,22 @@ steps() {
     if uses "$1" $JAGS_PACKAGES; then echo jags; fi
 }
 
+# Ubuntu mirrors serve mismatched indexes for a few minutes while they sync.
+apt_update() {
+    attempt=1
+    until apt-get update -qq; do
+        if [ "$attempt" -ge "$APT_ATTEMPTS" ]; then
+            echo "sysreqs: apt-get update failed $attempt times" >&2
+            return 1
+        fi
+        sleep $((attempt * 30))
+        attempt=$((attempt + 1))
+    done
+}
+
 apt_install() {
     if [ "$apt_updated" -eq 0 ]; then
-        apt-get update -qq
+        apt_update
         apt_updated=1
     fi
     DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends "$@"
