@@ -321,6 +321,22 @@ class OptionsTest(PlanTestCase):
         items = self.read("resolution.json")["release/bioconductor"]["items"]
         self.assertEqual(items["package:DESeq2"]["status"], "forced")
 
+    def skip_limma(self):
+        config = json.loads(plan.project_config.DEFAULT_PATH.read_text(encoding="utf-8"))
+        config["package_skip"] = ["LIMMA"]
+        path = self.tmp / "project.json"
+        path.write_text(json.dumps(config), encoding="utf-8")
+        return str(path)
+
+    def test_skipped_packages_are_not_planned(self):
+        self.assertEqual(self.run_plan("--config", self.skip_limma()), 0, self.stderr)
+        self.assertNotIn("package:limma", self.statuses())
+        self.assertIn("package:DESeq2", self.statuses())
+
+    def test_skipped_packages_are_planned_when_named(self):
+        self.assertEqual(self.run_plan("--config", self.skip_limma(), "--ids", '["limma"]'), 0, self.stderr)
+        self.assertEqual(self.statuses()["package:limma"], "missing")
+
     def test_ids_filter_packages(self):
         code = self.run_plan("--scope", "packages", "--ids", '["deseq2", "Missing"]',
                              "--branches", "release", "--variants", "bioconductor")

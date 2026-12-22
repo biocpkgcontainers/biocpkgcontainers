@@ -44,6 +44,7 @@
     {"branch": "release", "variant": "bioc2u"}
   ],
   "package_repos": ["BioCsoft"],
+  "package_skip": ["RbowtieCuda"],
   "limits": {
     "max_selected": 100,
     "max_install": 2500,

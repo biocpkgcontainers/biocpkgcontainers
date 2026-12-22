@@ -45,6 +45,10 @@ def validate(config):
     if not isinstance(repos, list) or not repos or not all(
             isinstance(r, str) and re.fullmatch(r"[A-Za-z][A-Za-z0-9]*", r) for r in repos):
         raise ConfigError("package_repos must list repository names such as BioCsoft")
+    skipped = config.get("package_skip")
+    if not isinstance(skipped, list) or not all(
+            isinstance(n, str) and spec.NAME_RE.fullmatch(n) for n in skipped):
+        raise ConfigError("package_skip must list package names")
     _positive_ints(config, "limits", ("max_selected", "max_install", "max_targets"))
     _positive_ints(config, "batching", ("max_weight", "max_items", "max_jobs", "max_parallel",
                                         "request_max_jobs", "request_max_parallel"))

@@ -49,6 +49,12 @@ class ValidateTest(unittest.TestCase):
     def test_template_without_lid(self):
         self.assertInvalid(lambda c: c["images"]["package"].update(bioconductor="biocpkg"))
 
+    def test_package_skip(self):
+        self.assertInvalid(lambda c: c.pop("package_skip"))
+        self.assertInvalid(lambda c: c.update(package_skip="RbowtieCuda"))
+        self.assertInvalid(lambda c: c.update(package_skip=["not a name"]))
+        config.validate({**self.base, "package_skip": []})
+
     def test_staging(self):
         self.assertInvalid(lambda c: c.pop("staging"))
         self.assertInvalid(lambda c: c.update(staging="Staging"))

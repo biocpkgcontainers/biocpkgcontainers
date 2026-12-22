@@ -115,6 +115,7 @@ class Planner:
         self.max_items = options.max_items or batching_config["max_items"]
         self.builder_dir = options.builder_dir.resolve()
         self.package_targets = {(t["branch"], t["variant"]) for t in config["package_targets"]}
+        self.package_skip = {name.lower() for name in config["package_skip"]}
         self.specs, self.aliases = ({}, {}) if options.scope == "packages" else load_combos(options.combos_dir)
         self.failed = load_failures(options.failures)
         self.builder_source = f"https://github.com/{self.owner}/{config['github']['builder_repo']}"
@@ -221,6 +222,8 @@ class Planner:
         assert_unique_lids(names)
         items = []
         for name in sorted(n for n in names if self.selected(n)):
+            if name.lower() in self.package_skip and not self.options.ids:
+                continue
             try:
                 refs = naming.refs(self.config, self.owner, "package", variant, name, info)
             except naming.NamingError as exc:

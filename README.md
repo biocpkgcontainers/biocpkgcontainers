@@ -242,7 +242,9 @@ python3 scripts/plan.py --out plan --scope packages --ids '["DESeq2","limma"]' \
 `plan.py` pulls the base of each target, runs `resolve.R` inside it and
 compares the fingerprints with the labels in the registry. Package images are
 planned for the targets in `package_targets` of `config/project.json`;
-combination images only when `--combos-dir` is given. It writes:
+combination images only when `--combos-dir` is given. The packages listed in
+`package_skip`, which cannot be built on the GitHub runners, are planned only
+when `--ids` names them. It writes:
 
 | File | Contents |
 |---|---|
