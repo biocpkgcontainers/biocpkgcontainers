@@ -12,3 +12,7 @@ updates:
       site:
         patterns: ["*"]
         update-types: [minor, patch]
+    ignore:
+      # The types follow the oldest supported Node.js, engines.node in package.json.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
