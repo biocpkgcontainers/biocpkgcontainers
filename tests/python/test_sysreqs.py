@@ -37,9 +37,11 @@ class SysreqsListTest(unittest.TestCase):
         for package in ("cellchatr", "eulerr", "fru", "WebGestaltR", "yaml12"):
             self.assertEqual(self.steps(package), ["rust"], package)
         self.assertEqual(self.steps("R2jags", "rjags"), ["jags"])
+        self.assertEqual(self.steps("RBioFormats"), ["bioformats"])
 
     def test_steps_in_fixed_order(self):
-        self.assertEqual(self.steps("rjags", "eulerr", "rsvg"), ["rsvg", "rust", "jags"])
+        self.assertEqual(self.steps("RBioFormats", "rjags", "eulerr", "rsvg"),
+                         ["rsvg", "rust", "jags", "bioformats"])
 
     def test_whole_names_only(self):
         self.assertEqual(self.steps("rsvgx", "myrjags", "Eulerr"), [])

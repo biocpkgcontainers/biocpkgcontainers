@@ -12,11 +12,16 @@ RSVG_PACKAGES="rsvg"
 RUST_PACKAGES="cellchatr eulerr fru WebGestaltR yaml12"
 # rjags 5 needs JAGS 5; Ubuntu 26.04 has 4.3.2.
 JAGS_PACKAGES="rjags"
+# RBioFormats downloads this library when it is loaded, unless its cache has it.
+BIOFORMATS_PACKAGES="RBioFormats"
 
 RUST_VERSION=1.97
 JAGS_VERSION=5.0.3
 JAGS_SHA256=008af6ef47bc0e4407fc038f25f77dcb8c2fc561f93cd566f0a7411eab5f00a2
 JAGS_URL="https://downloads.sourceforge.net/project/mcmc-jags/JAGS/5.x/Source/JAGS-${JAGS_VERSION}.tar.gz"
+BIOFORMATS_VERSION=7.3.0
+BIOFORMATS_SHA256=2bb2d7bef3dbbeebb3c07b8e59cfc2dae7decd42042760365580352f437b6a85
+BIOFORMATS_URL="https://github.com/ome/bioformats/releases/download/v${BIOFORMATS_VERSION}/bioformats_package.jar"
 
 APT_ATTEMPTS=5
 
@@ -37,6 +42,7 @@ steps() {
     if uses "$1" $RSVG_PACKAGES; then echo rsvg; fi
     if uses "$1" $RUST_PACKAGES; then echo rust; fi
     if uses "$1" $JAGS_PACKAGES; then echo jags; fi
+    if uses "$1" $BIOFORMATS_PACKAGES; then echo bioformats; fi
 }
 
 # Ubuntu mirrors serve mismatched indexes for a few minutes while they sync.
@@ -90,6 +96,15 @@ install_jags() {
     ldconfig
     rm -rf "$work"
     pkg-config --atleast-version=5 jags
+}
+
+install_bioformats() {
+    apt_install curl ca-certificates
+    cache=$(Rscript -e 'cat(tools::R_user_dir("RBioFormats", which = "cache"))')
+    mkdir -p "$cache"
+    jar="$cache/bioformats_package_${BIOFORMATS_VERSION}.jar"
+    curl -fsSL --retry 5 --retry-all-errors -o "$jar" "$BIOFORMATS_URL"
+    echo "${BIOFORMATS_SHA256}  $jar" | sha256sum -c -
 }
 
 main() {
