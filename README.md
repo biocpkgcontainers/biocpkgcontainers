@@ -370,6 +370,6 @@ The site serves `/` (package images), `/request` (combination requests) and
 |---|---|
 | Python | `python3 -m unittest discover -s tests/python -t .` |
 | R | `Rscript tests/r/run.R` (needs jsonlite) |
-| Site | `cd site && npm ci && npm run typecheck && npm test` (Node 22.12 or later) |
+| Site | `cd site && npm ci && npm run typecheck && npm test` (Node 22.19 or later) |
 
 `test.yml` runs the three suites on pushes to `devel` and on pull requests.
