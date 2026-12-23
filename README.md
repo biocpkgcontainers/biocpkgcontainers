@@ -203,6 +203,12 @@ failed builds an image waits 2^(n-1) days, at most 16, before it is built
 again; a change to the builder files, or a run with `force` or `ids`, retries
 it at once.
 
+### Large packages
+
+The packages of an image are installed in one layer. The data packages listed in
+`own_layer` of `config/project.json`, about 6 GB each, get a layer of their own,
+which keeps each upload to ghcr.io short enough to finish.
+
 ### Held packages
 
 `builder/holds.tsv` lists CRAN packages installed at an older version because a

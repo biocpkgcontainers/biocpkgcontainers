@@ -237,6 +237,47 @@ class BuildBatchTest(unittest.TestCase):
         self.assertEqual(context["sysreqs.sh"], (BUILDER / "sysreqs.sh").read_text())
         self.assertEqual(context["holds.tsv"], (BUILDER / "holds.tsv").read_text())
 
+    def test_large_packages_get_their_own_layers(self):
+        large = [{"package": name, "version": "0.99.24", "repo": "BioCann", "needs_compilation": False}
+                 for name in ("SNPlocs.Hsapiens.dbSNP155.GRCh37", "SNPlocs.Hsapiens.dbSNP155.GRCh38")]
+        rows = [LOCK[0], *large, LOCK[1]]
+        batch = make_batch()
+        del batch["items"][1]
+        docker = FakeDocker(locks(**{"package:DESeq2": {"ok": True, "error": None, "lock": rows, "dropped": []}}))
+        self.assertEqual(self.run_batch(docker, FakeRegistry(), "--push", "--strict", batch=batch), 0, self.stdout)
+
+        tags = [[c[i + 1] for i, a in enumerate(c) if a == "--tag"] for c in docker.commands("build")]
+        self.assertEqual(tags, [["bpc-layers:0"], ["bpc-layers:1"], PACKAGE_REFS])
+        args = [docker.build_args(t[0]) for t in tags]
+        self.assertEqual([a["BASE_IMAGE"] for a in args], [BASE, "bpc-layers:0", "bpc-layers:1"])
+        self.assertEqual([a["STRICT"] for a in args], ["0", "0", "1"])
+        labels = [[c[i + 1] for i, a in enumerate(c) if a == "--label"] for c in docker.commands("build")]
+        base_label = [f"org.biocpkgcontainers.base={BASE}"]
+        self.assertEqual(labels, [[], base_label, base_label])
+
+        installed = [[line.split("\t")[0] for line in docker.contexts[t[0]]["lock.tsv"].splitlines()[1:]]
+                     for t in tags]
+        self.assertEqual(installed, [["BiocGenerics", "DESeq2"],
+                                     ["BiocGenerics", large[0]["package"], "DESeq2"],
+                                     [row["package"] for row in rows]])
+        specs = [json.loads(docker.contexts[t[0]]["spec.json"]) for t in tags]
+        self.assertEqual([s["packages"] for s in specs], [[], [], spec.package_spec("DESeq2")["packages"]])
+
+        result = self.results()["package:DESeq2"]
+        self.assertEqual(result["fingerprint"], expected_fingerprint(spec.package_spec("DESeq2"), rows))
+        self.assertEqual([c[1] for c in docker.commands("push")], list(reversed(PACKAGE_REFS)))
+        self.assertEqual(docker.commands("image"),
+                         [["image", "rm", "--force", *PACKAGE_REFS, "bpc-layers:0", "bpc-layers:1"]])
+
+    def test_failed_layer_stops_the_build(self):
+        large = {"package": "SNPlocs.Hsapiens.dbSNP155.GRCh38", "version": "0.99.24", "repo": "BioCann",
+                 "needs_compilation": False}
+        docker = FakeDocker(locks(**{"package:DESeq2": {"ok": True, "error": None, "lock": [*LOCK, large],
+                                                        "dropped": []}}), fail_build=["bpc-layers:0"])
+        self.assertEqual(self.run_batch(docker, FakeRegistry(), "--push"), 1)
+        self.assertEqual(self.results()["package:DESeq2"]["status"], "failed")
+        self.assertFalse(set(PACKAGE_REFS) & {c[1] for c in docker.commands("push")})
+
     def test_not_strict(self):
         docker = FakeDocker(locks())
         self.run_batch(docker, FakeRegistry())

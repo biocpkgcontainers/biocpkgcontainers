@@ -45,6 +45,12 @@
   ],
   "package_repos": ["BioCsoft"],
   "package_skip": ["RbowtieCuda"],
+  "own_layer": [
+    "MafDb.gnomAD.r2.1.GRCh38",
+    "MafDb.gnomAD.r2.1.hs37d5",
+    "SNPlocs.Hsapiens.dbSNP155.GRCh37",
+    "SNPlocs.Hsapiens.dbSNP155.GRCh38"
+  ],
   "limits": {
     "max_selected": 100,
     "max_install": 2500,

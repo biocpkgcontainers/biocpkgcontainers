@@ -31,6 +31,10 @@ DESCRIPTION_LIMIT = 500
 ERROR_LINES = 5
 UNFINISHED = "the job ended before this image was finished"
 MAX_TIME_BUDGET = 10 ** 6
+BASE_LABEL = "org.biocpkgcontainers.base"
+# Local tags of the images that the last build of an image with several package layers starts from.
+LAYERS_REPOSITORY = "bpc-layers"
+EMPTY_SPEC = '{"packages":[],"schema":1}'
 
 
 class BatchError(ValueError):
@@ -150,6 +154,13 @@ def describe(batch, item):
     return text[:DESCRIPTION_LIMIT]
 
 
+def layer_locks(rows, own_layer):
+    """Lock of each build of an image: the packages in `own_layer` come last, one per build."""
+    large = [row["package"] for row in rows if row["package"] in own_layer]
+    return [[row for row in rows if row["package"] not in large[count:]]
+            for count in range(len(large) + 1)]
+
+
 def repository_of(ref):
     return ref.rsplit(":", 1)[0]
 
@@ -163,7 +174,7 @@ def annotation(level, message):
 class BatchBuilder:
     def __init__(self, batch, builder_dir, workdir, *, docker, registry, push=False,
                  strict=False, force=False, max_install=resolver.DEFAULT_MAX_INSTALL,
-                 time_budget=None, clock=time.monotonic, sleep=None, out=None):
+                 own_layer=(), time_budget=None, clock=time.monotonic, sleep=None, out=None):
         self.batch = batch
         self.builder_dir = Path(builder_dir).resolve()
         self.workdir = Path(workdir).resolve()
@@ -173,6 +184,7 @@ class BatchBuilder:
         self.strict = strict
         self.force = force
         self.max_install = max_install
+        self.own_layer = frozenset(own_layer)
         self.time_budget = time_budget
         self.clock = clock
         self.sleep = sleep or time.sleep
@@ -236,18 +248,26 @@ class BatchBuilder:
             status, error = self._copy(item, outdated)
             return self._result(item, status, fingerprint, rows, error, self.clock() - started)
         context = self.workdir / "context" / str(index)
+        *early, lock = layer_locks(rows, self.own_layer)
+        early_tags = [f"{LAYERS_REPOSITORY}:{number}" for number in range(len(early))]
         self._print(f"::group::{item['key']}: {len(rows)} packages")
         try:
-            self._write_context(context, item, rows)
+            base = self.batch["base"]
             with self._commands_paused():
-                self._build(context, item, fingerprint)
+                for tag, part in zip(early_tags, early):
+                    self._write_context(context, EMPTY_SPEC, part)
+                    # The last build installs what is missing and checks the whole lock.
+                    self._build(context, item, fingerprint, base, [tag], strict=False)
+                    base = tag
+                self._write_context(context, specs.canonical(item["spec"]), lock)
+                self._build(context, item, fingerprint, base, _built_refs(item), strict=self.strict)
             if self.push:
                 self._push(_built_refs(item))
             status, error = "built", None
         except (BuildError, OSError) as exc:
             status, error = "failed", str(exc)
         finally:
-            self._cleanup(context, _built_refs(item))
+            self._cleanup(context, _built_refs(item) + early_tags)
             self._print("::endgroup::")
         if error:
             self._print(annotation("error", f"{item['key']}: {error}"))
@@ -298,19 +318,19 @@ class BatchBuilder:
             return None
         return (labels or {}).get(fingerprints.LABEL)
 
-    def _write_context(self, context, item, rows):
+    def _write_context(self, context, spec, rows):
         shutil.rmtree(context, ignore_errors=True)
         context.mkdir(parents=True)
         for name in ("install.R", "sysreqs.sh", "holds.tsv"):
             shutil.copyfile(self.builder_dir / name, context / name)
         lines = ["package\tversion"] + [f"{row['package']}\t{row['version']}" for row in rows]
         (context / "lock.tsv").write_text("\n".join(lines) + "\n", encoding="utf-8")
-        (context / "spec.json").write_text(specs.canonical(item["spec"]) + "\n", encoding="utf-8")
+        (context / "spec.json").write_text(spec + "\n", encoding="utf-8")
 
-    def build_args(self, item, fingerprint):
+    def build_args(self, item, fingerprint, base, strict):
         batch = self.batch
         return {
-            "BASE_IMAGE": batch["base"],
+            "BASE_IMAGE": base,
             "BPC_SOURCE": item["source"],
             "BPC_DESCRIPTION": describe(batch, item),
             "BPC_FINGERPRINT": fingerprint,
@@ -320,15 +340,17 @@ class BatchBuilder:
             "BPC_BRANCH": batch["bioc_branch"],
             "BPC_BIOC_VERSION": batch["bioc_version"],
             "BPC_VARIANT": batch["variant"],
-            "STRICT": "1" if self.strict else "0",
+            "STRICT": "1" if strict else "0",
         }
 
-    def _build(self, context, item, fingerprint):
+    def _build(self, context, item, fingerprint, base, tags, *, strict):
         args = ["build", "--progress=plain", "--file", str(self.builder_dir / "Dockerfile")]
-        for key, value in self.build_args(item, fingerprint).items():
+        for key, value in self.build_args(item, fingerprint, base, strict).items():
             args += ["--build-arg", f"{key}={value}"]
-        for ref in _built_refs(item):
-            args += ["--tag", ref]
+        if base != self.batch["base"]:
+            args += ["--label", f"{BASE_LABEL}={self.batch['base']}"]
+        for tag in tags:
+            args += ["--tag", tag]
         args.append(str(context))
         result = self.docker.run(args)
         if result.returncode != 0:
@@ -491,7 +513,7 @@ def main(argv=None, docker=None, registry=None, clock=None):
         for name in fingerprints.BUILDER_FILES:
             if not (builder_dir / name).is_file():
                 raise BatchError(f"{builder_dir / name} does not exist")
-        max_install = project_config.load(args.config)["limits"]["max_install"]
+        config = project_config.load(args.config)
     except (BatchError, project_config.ConfigError) as exc:
         print(annotation("error", str(exc)), file=sys.stderr)
         return 2
@@ -499,7 +521,8 @@ def main(argv=None, docker=None, registry=None, clock=None):
         batch, builder_dir, args.workdir,
         docker=docker or Docker(),
         registry=registry or Registry(os.environ.get("REGISTRY_TOKEN") or None),
-        push=args.push, strict=args.strict, force=args.force, max_install=max_install,
+        push=args.push, strict=args.strict, force=args.force,
+        max_install=config["limits"]["max_install"], own_layer=config["own_layer"],
         time_budget=args.time_budget, clock=clock or time.monotonic,
     )
     report = Report(batch, args.results, os.environ.get("GITHUB_STEP_SUMMARY") or None)

@@ -55,6 +55,12 @@ class ValidateTest(unittest.TestCase):
         self.assertInvalid(lambda c: c.update(package_skip=["not a name"]))
         config.validate({**self.base, "package_skip": []})
 
+    def test_own_layer(self):
+        self.assertInvalid(lambda c: c.pop("own_layer"))
+        self.assertInvalid(lambda c: c.update(own_layer="limma"))
+        self.assertInvalid(lambda c: c.update(own_layer=["not a name"]))
+        config.validate({**self.base, "own_layer": []})
+
     def test_staging(self):
         self.assertInvalid(lambda c: c.pop("staging"))
         self.assertInvalid(lambda c: c.update(staging="Staging"))

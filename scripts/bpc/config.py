@@ -49,6 +49,10 @@ def validate(config):
     if not isinstance(skipped, list) or not all(
             isinstance(n, str) and spec.NAME_RE.fullmatch(n) for n in skipped):
         raise ConfigError("package_skip must list package names")
+    own_layer = config.get("own_layer")
+    if not isinstance(own_layer, list) or not all(
+            isinstance(n, str) and spec.NAME_RE.fullmatch(n) for n in own_layer):
+        raise ConfigError("own_layer must list package names")
     _positive_ints(config, "limits", ("max_selected", "max_install", "max_targets"))
     _positive_ints(config, "batching", ("max_weight", "max_items", "max_jobs", "retry_jobs", "max_parallel",
                                         "request_max_jobs", "request_max_parallel"))
