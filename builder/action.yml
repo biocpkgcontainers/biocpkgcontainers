@@ -68,16 +68,25 @@ runs:
         fi
 
     - name: Reclaim disk space
+      id: disk
+      shell: bash
+      run: |
+        free() { df -BG --output=avail / | tail -1 | tr -dc '0-9'; }
+        before=$(free)
+        sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
+                    /usr/share/swift /usr/local/share/powershell /opt/hostedtoolcache/CodeQL \
+                    2>/dev/null || true
+        docker image prune --all --force >/dev/null 2>&1 || true
+        after=$(free)
+        echo "free disk: ${before}G -> ${after}G"
+        echo "free=${after}" >> "$GITHUB_OUTPUT"
+
+    # Takes two more minutes; the largest images build in 115 GB.
+    - name: Reclaim more disk space
+      if: fromJSON(steps.disk.outputs.free) < 100
       uses: almahmoud/free-root-space@0684c51d29c5ae5d46156feee44e54a17a9369ae # main
       with:
         verbose: "false"
-
-    - name: Remove preinstalled images
-      shell: bash
-      run: |
-        sudo rm -rf /usr/local/share/powershell
-        docker image prune --all --force >/dev/null 2>&1 || true
-        echo "free disk: $(df -BG --output=avail / | tail -1 | tr -dc '0-9')G"
 
     - name: Log in to ghcr.io
       if: inputs.push == 'true'
