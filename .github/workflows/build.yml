@@ -289,9 +289,9 @@ jobs:
             echo "::error::the PACKAGES_TOKEN secret is required to publish package images"
             exit 1
           fi
-          login=$(curl -sSf -H "Authorization: Bearer $PUBLISH_TOKEN" https://api.github.com/user | jq -r .login)
+          # ghcr.io identifies the account by its token; the user name can be anything.
           printf '%s' "$PUBLISH_TOKEN" | oras login ghcr.io --registry-config "$RUNNER_TEMP/publish.json" \
-            -u "$login" --password-stdin
+            -u "$GITHUB_REPOSITORY_OWNER" --password-stdin
           python3 scripts/publish.py --batch "plan/batches/$BATCH.json" --results "results/results-$BATCH.json" \
             --registry-config "$RUNNER_TEMP/publish.json" --out "publish-$BATCH.json"
 

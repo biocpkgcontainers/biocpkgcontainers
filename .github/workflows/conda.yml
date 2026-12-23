@@ -61,9 +61,9 @@ jobs:
             exit 1
           fi
           gh api --paginate "orgs/$OWNER/repos?per_page=100" --jq '.[].name' > package-repos.txt
-          login=$(curl -sSf -H "Authorization: Bearer $PUBLISH_TOKEN" https://api.github.com/user | jq -r .login)
+          # ghcr.io identifies the account by its token; the user name can be anything.
           printf '%s' "$PUBLISH_TOKEN" | oras login ghcr.io --registry-config "$RUNNER_TEMP/publish.json" \
-            -u "$login" --password-stdin
+            -u "$GITHUB_REPOSITORY_OWNER" --password-stdin
           args=(--source "$SOURCE" --registry-config "$RUNNER_TEMP/publish.json" --package-repos package-repos.txt
                 --packages "$PACKAGES" --max-copies "$MAX_COPIES" --owner "$OWNER" --out conda-copy.json)
           if [[ "$DRY_RUN" == "true" ]]; then
