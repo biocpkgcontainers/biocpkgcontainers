@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "targets": {
+    "devel/bioconductor": {
+      "package:scRepertoire": {
+        "builder": "e95f5bd4b26c578243c938c020170ed412f239497b48428e6fcb1b40467ccbeb",
+        "failures": 5,
+        "last": "2026-12-22"
+      },
+      "package:sparrow": {
+        "builder": "99fad13ee2f864de44f7fc3412f509e4c52823925b0101ef279e24634970cb07",
+        "failures": 1,
+        "last": "2026-12-17"
+      }
+    },
+    "release/bioconductor": {
+      "package:Cepo": {
+        "builder": "e95f5bd4b26c578243c938c020170ed412f239497b48428e6fcb1b40467ccbeb",
+        "failures": 6,
+        "last": "2026-12-22"
+      },
+      "package:RbowtieCuda": {
+        "builder": "99fad13ee2f864de44f7fc3412f509e4c52823925b0101ef279e24634970cb07",
+        "failures": 4,
+        "last": "2026-12-21"
+      },
+      "package:SynExtend": {
+        "builder": "e95f5bd4b26c578243c938c020170ed412f239497b48428e6fcb1b40467ccbeb",
+        "failures": 5,
+        "last": "2026-12-22"
+      },
+      "package:anansi": {
+        "builder": "e95f5bd4b26c578243c938c020170ed412f239497b48428e6fcb1b40467ccbeb",
+        "failures": 5,
+        "last": "2026-12-22"
+      },
+      "package:flowClean": {
+        "builder": "99fad13ee2f864de44f7fc3412f509e4c52823925b0101ef279e24634970cb07",
+        "failures": 1,
+        "last": "2026-12-23"
+      },
+      "package:flowFP": {
+        "builder": "99fad13ee2f864de44f7fc3412f509e4c52823925b0101ef279e24634970cb07",
+        "failures": 1,
+        "last": "2026-12-23"
+      },
+      "package:flowMeans": {
+        "builder": "99fad13ee2f864de44f7fc3412f509e4c52823925b0101ef279e24634970cb07",
+        "failures": 1,
+        "last": "2026-12-23"
+      },
+      "package:flowTrans": {
+        "builder": "99fad13ee2f864de44f7fc3412f509e4c52823925b0101ef279e24634970cb07",
+        "failures": 1,
+        "last": "2026-12-23"
+      },
+      "package:immunotation": {
+        "builder": "e95f5bd4b26c578243c938c020170ed412f239497b48428e6fcb1b40467ccbeb",
+        "failures": 5,
+        "last": "2026-12-22"
+      },
+      "package:metahdep": {
+        "builder": "e95f5bd4b26c578243c938c020170ed412f239497b48428e6fcb1b40467ccbeb",
+        "failures": 5,
+        "last": "2026-12-22"
+      },
+      "package:scClassify": {
+        "builder": "e95f5bd4b26c578243c938c020170ed412f239497b48428e6fcb1b40467ccbeb",
+        "failures": 5,
+        "last": "2026-12-22"
+      },
+      "package:scMET": {
+        "builder": "e95f5bd4b26c578243c938c020170ed412f239497b48428e6fcb1b40467ccbeb",
+        "failures": 5,
+        "last": "2026-12-22"
+      }
+    }
+  }
+}
