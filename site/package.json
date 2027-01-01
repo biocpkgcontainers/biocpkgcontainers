@@ -17,13 +17,13 @@
     "preact": "11.3.0"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "5.20261217.1",
+    "@cloudflare/workers-types": "5.20261225.1",
     "@preact/preset-vite": "2.10.6",
     "@types/node": "22.20.8",
     "typescript": "7.1.2",
-    "vite": "8.4.4",
+    "vite": "8.4.6",
     "vitest": "5.1.2",
-    "wrangler": "4.176.0"
+    "wrangler": "4.177.0"
   },
   "overrides": {
     "sharp": "0.35.5"
