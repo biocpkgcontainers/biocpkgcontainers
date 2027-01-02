@@ -273,6 +273,14 @@ newer["Bb", "Imports"] <- "stats,\nCc (>= 0.3)"
 stopifnot(identical(version_of(held_lock(hold("Cc", "0.2", "Aa", "1.0"), aa, db = newer), "Cc"), "0.3-1"))
 newer["Bb", "Imports"] <- "stats, Cc (>= 0.2)"
 stopifnot(identical(version_of(held_lock(hold("Cc", "0.2", "Aa", "1.0"), aa, db = newer), "Cc"), "0.2"))
+## The current version of a package that is held too does not count, unless its own hold ends.
+newer["Bb", "Imports"] <- "stats, Cc (>= 0.3)"
+both <- rbind(hold("Cc", "0.2", "Aa", "1.0"), hold("Bb", "1.9", "Aa", "1.0"))
+lock <- held_lock(both, aa, db = newer)
+stopifnot(identical(version_of(lock, c("Bb", "Cc")), c("1.9", "0.2")))
+newer["Dd", "Imports"] <- "Bb (>= 2.0)"
+lock <- held_lock(both, aa, list("Dd", TRUE, FALSE), db = newer)
+stopifnot(identical(version_of(lock, c("Bb", "Cc")), c(unname(DB["Bb", "Version"]), "0.3-1")))
 ## Packages that only the held version needs are added with their dependencies.
 lock <- held_lock(hold("Cc", "0.2", "Aa", "1.0", "Ee stats"), aa)
 stopifnot(identical(lock$package, c("Aa", "Bb", "Cc", "Dd", "Ee", "Gg")))

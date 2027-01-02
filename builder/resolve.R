@@ -194,21 +194,27 @@ required_version <- function(package, users, db) {
 ## Holds that apply to a set of packages, at most one per held package. A hold ends
 ## when the package that needs it gets a new version. It does not apply when a package
 ## asks for a later version than the held one, or when a package it requires is missing.
+## What the current version of another held package asks for does not count.
 active_holds <- function(packages, holds, db) {
     rows <- match(holds$used_by, rownames(db))
     active <- holds$package %in% packages & holds$used_by %in% packages &
         db[rows, "Version"] == holds$used_by_version
     holds <- holds[which(active), , drop = FALSE]
     holds <- holds[!duplicated(holds$package), , drop = FALSE]
-    keep <- vapply(seq_len(nrow(holds)), function(i) {
-        version <- holds$version[[i]]
-        required <- required_version(holds$package[[i]], packages, db)
-        requires <- strsplit(holds$requires[[i]], " ", fixed = TRUE)[[1L]]
-        utils::compareVersion(db[holds$package[[i]], "Version"], version) > 0 &&
-            (is.na(required) || utils::compareVersion(required, version) <= 0) &&
-            all(requires %in% c(rownames(db), base_packages()))
-    }, logical(1L))
-    holds[keep, , drop = FALSE]
+    repeat {
+        users <- setdiff(packages, holds$package)
+        keep <- vapply(seq_len(nrow(holds)), function(i) {
+            version <- holds$version[[i]]
+            required <- required_version(holds$package[[i]], users, db)
+            requires <- strsplit(holds$requires[[i]], " ", fixed = TRUE)[[1L]]
+            utils::compareVersion(db[holds$package[[i]], "Version"], version) > 0 &&
+                (is.na(required) || utils::compareVersion(required, version) <= 0) &&
+                all(requires %in% c(rownames(db), base_packages()))
+        }, logical(1L))
+        if (all(keep))
+            return(holds)
+        holds <- holds[keep, , drop = FALSE]
+    }
 }
 
 resolve_spec <- function(spec, db, base_pkgs, repo_of, max_install, cache, installed, holds = NO_HOLDS) {
