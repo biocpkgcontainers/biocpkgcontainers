@@ -33,7 +33,7 @@ class BuilderHashTest(unittest.TestCase):
     def test_hash_of_concatenated_files(self):
         with tempfile.TemporaryDirectory() as tmp:
             write_builder(Path(tmp))
-            expected = hashlib.sha256(b"FROM x\ninstall\nresolve\nsysreqs\nholds\n").hexdigest()
+            expected = hashlib.sha256(b"FROM x\ninstall\nresolve\nsysreqs\n").hexdigest()
             self.assertEqual(fingerprint.builder_hash(tmp), expected)
 
     def test_every_file_changes_the_hash(self):
@@ -45,6 +45,13 @@ class BuilderHashTest(unittest.TestCase):
                 write_builder(directory)
                 (directory / name).write_bytes(b"changed\n")
                 self.assertNotEqual(fingerprint.builder_hash(directory), original, name)
+
+    def test_holds_do_not_change_the_hash(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            write_builder(Path(tmp))
+            original = fingerprint.builder_hash(tmp)
+            write_builder(Path(tmp), holds=b"changed\n")
+            self.assertEqual(fingerprint.builder_hash(tmp), original)
 
     def test_missing_file_raises(self):
         with tempfile.TemporaryDirectory() as tmp:

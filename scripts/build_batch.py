@@ -510,7 +510,7 @@ def main(argv=None, docker=None, registry=None, clock=None):
     try:
         batch = load_batch(args.batch)
         builder_dir = Path(args.builder_dir)
-        for name in fingerprints.BUILDER_FILES:
+        for name in (*fingerprints.BUILDER_FILES, "holds.tsv"):
             if not (builder_dir / name).is_file():
                 raise BatchError(f"{builder_dir / name} does not exist")
         config = project_config.load(args.config)

@@ -175,8 +175,8 @@ upstream. The packages listed in `config/mirror-skip.txt` get no copy.
 
 The fingerprint of an image is the SHA-256 of:
 
-- `builder/Dockerfile`, `builder/install.R`, `builder/resolve.R`,
-  `builder/sysreqs.sh` and `builder/holds.tsv`;
+- `builder/Dockerfile`, `builder/install.R`, `builder/resolve.R` and
+  `builder/sysreqs.sh`;
 - the digest of the base image;
 - the `org.opencontainers.image.source` repository;
 - the canonical spec;
@@ -218,7 +218,9 @@ package and version that need it (`used_by`, `used_by_version`), and the
 packages that only the held version `requires`. A hold applies to the images
 that contain `used_by` at `used_by_version`, so it ends when that package is
 updated. It does not apply when another package in the image asks for a later
-version, or on `bioc2u`.
+version, or on `bioc2u`. A new hold changes the resolved versions, and so the
+fingerprint, of the images it applies to. Those whose last build failed still
+wait for their retry, or for a run with `ids`.
 
 ## Workflows
 
