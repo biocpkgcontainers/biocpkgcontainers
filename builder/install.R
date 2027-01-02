@@ -10,6 +10,8 @@
 DEFAULT_REPORT_DIR <- "/usr/local/share/biocpkgcontainers"
 CRAN_ARCHIVE <- "https://cloud.r-project.org/src/contrib/Archive"
 DOWNLOAD_ATTEMPTS <- 3L
+## These pass a pointer as an integer in C, which GCC rejects since version 14.
+INT_CONVERSION_PACKAGES <- "metahdep"
 
 read_lock <- function(path) {
     lock <- utils::read.delim(path, colClasses = "character", na.strings = character())
@@ -58,6 +60,17 @@ use_held <- function(held, fetch = fetch_archived) {
     }
     options(available_packages_filters = list("R_version", "OS_type", "subarch", only_held, "duplicates"))
     paste0("file://", normalizePath(root))
+}
+
+## Compiles every package of a lock that needs it with the flag that turns the error
+## into a warning. The flag is set in a user Makevars file outside the image.
+allow_int_conversion <- function(lock) {
+    if (!any(INT_CONVERSION_PACKAGES %in% lock$package))
+        return(invisible(FALSE))
+    makevars <- file.path(tempdir(), "Makevars")
+    writeLines("CFLAGS += -Wno-error=int-conversion", makevars)
+    Sys.setenv(R_MAKEVARS_USER = makevars)
+    invisible(TRUE)
 }
 
 ## jsonlite is not part of every base image; a missing copy goes to a temporary library.
@@ -162,6 +175,7 @@ main <- function(args = commandArgs(trailingOnly = TRUE)) {
     lock <- read_lock(file.path(context, "lock.tsv"))
     entries <- read_spec_entries(file.path(context, "spec.json"))
 
+    allow_int_conversion(lock)
     install_lock(lock, held_packages(lock, file.path(context, "holds.tsv")))
     installed <- installed_versions()
     missing <- missing_packages(lock, installed)

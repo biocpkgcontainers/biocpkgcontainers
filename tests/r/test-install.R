@@ -85,6 +85,14 @@ one$sha256 <- strrep("0", 64L)
 stopifnot(inherits(try(ins$use_held(one, fetch), silent = TRUE), "try-error"))
 stopifnot(identical(ins$use_held(one[0L, ]), character()))
 
+## The compiler flag applies only to locks with a package that needs it.
+makevars <- Sys.getenv("R_MAKEVARS_USER", NA)
+Sys.unsetenv("R_MAKEVARS_USER")
+stopifnot(!ins$allow_int_conversion(lock), identical(Sys.getenv("R_MAKEVARS_USER"), ""))
+stopifnot(ins$allow_int_conversion(data.frame(package = c("a", "metahdep"), version = "1.0")))
+stopifnot(identical(readLines(Sys.getenv("R_MAKEVARS_USER")), "CFLAGS += -Wno-error=int-conversion"))
+if (is.na(makevars)) Sys.unsetenv("R_MAKEVARS_USER") else Sys.setenv(R_MAKEVARS_USER = makevars)
+
 ## Installed versions come from the first library that has a package.
 versions <- ins$installed_versions()
 stopifnot(!anyDuplicated(names(versions)), "jsonlite" %in% names(versions))
