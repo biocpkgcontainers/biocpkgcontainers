@@ -46,6 +46,8 @@ MAX_PACKAGES = 10000
 # GitHub caps content creation at 80 requests per minute and 500 per hour.
 WRITE_INTERVAL = 1.0
 MAX_WAIT = 900
+# Reads wait for the hourly API limit, which other workflows with the same account use too.
+MAX_READ_WAIT = 3660
 LS_REMOTE_TIMEOUT = 120
 TRANSFER_TIMEOUT = 1800
 REDACT_DIR = project_config.ROOT / "config" / "redact"
@@ -267,11 +269,11 @@ class GitHub:
         finally:
             self._last_write = self._clock()
 
-    def wait(self, response):
-        """Sleeps as long as a rate-limited response asks, at most MAX_WAIT; whether that sufficed."""
+    def wait(self, response, limit=MAX_WAIT):
+        """Sleeps as long as a rate-limited response asks, at most `limit`; whether that sufficed."""
         delay = limit_delay(response, self._clock())
-        self._sleep(min(delay, MAX_WAIT))
-        return delay <= MAX_WAIT
+        self._sleep(min(delay, limit))
+        return delay <= limit
 
     def text(self, url):
         response = self._request("GET", url)
@@ -334,7 +336,7 @@ class GitHub:
                     error = f"status {exc.code}"
                     break
                 if retry_limit:
-                    if not self.wait(result):
+                    if not self.wait(result, MAX_READ_WAIT):
                         return result
                 else:
                     self._sleep(min(2 ** attempt, 30))

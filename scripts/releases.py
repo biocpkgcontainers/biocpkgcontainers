@@ -53,6 +53,8 @@ MAX_PACKAGES = 5000
 WRITE_WINDOWS = ((60, 80), (3600, 500))
 WRITE_INTERVAL = 1.0
 SHORT_WAIT = 60
+# The first request waits for the hourly API limit, which other workflows with the same account use too.
+HOURLY_WAIT = 3660
 VERSION_RE = re.compile(r"^[0-9]+(?:[.-][0-9]+){1,4}\Z")
 SHA_RE = re.compile(r"^[0-9a-f]{40}\Z")
 SHA256_RE = re.compile(r"^[0-9a-f]{64}\Z")
@@ -741,7 +743,7 @@ class GitHub:
         """{name: repository} of every repository of the owner."""
         found = {}
         for page in range(1, MAX_PAGES + 1):
-            items = self._get_json(f"{API}/orgs/{self.owner}/repos?per_page=100&page={page}")
+            items = self._get_json(f"{API}/orgs/{self.owner}/repos?per_page=100&page={page}", HOURLY_WAIT)
             if not isinstance(items, list):
                 raise HttpError("repository listing is not a list")
             for item in items:
@@ -864,7 +866,7 @@ class GitHub:
     def _authorization(self):
         return f"Bearer {self._token}" if self._token else None
 
-    def _get(self, url):
+    def _get(self, url, max_wait=SHORT_WAIT):
         if not url.startswith(f"{API}/"):
             raise ReleasesError(f"refusing to read {url}")
         for attempt in range(2):
@@ -872,13 +874,13 @@ class GitHub:
             wait = rate_limit_wait(response, self._now)
             if wait is None:
                 return response
-            if attempt or wait > SHORT_WAIT:
+            if attempt or wait > max_wait:
                 raise RateLimited(f"GET {url} was rate limited", _timestamp(self._now() + wait))
             self._sleep(max(wait, 1))
         return response
 
-    def _get_json(self, url):
-        response = self._get(url)
+    def _get_json(self, url, max_wait=SHORT_WAIT):
+        response = self._get(url, max_wait)
         if response.status != 200:
             raise HttpError(f"GET {url} returned {response.status}: {_message(response)}")
         return response.json()

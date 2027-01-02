@@ -383,6 +383,14 @@ class CreateTest(MirrorTestCase):
         self.assertEqual(self.summary()["deferred"], ["h5vc", "limma", "NewPkg"])
         self.assertIn(121, self.clock.sleeps)
 
+    def test_listing_waits_for_the_hourly_limit(self):
+        reset = int(self.clock.now) + 3500
+        self.http.add("GET", f"{API}/orgs/{OWNER}/repos", 403, {"message": "API rate limit exceeded for user ID 1."},
+                      headers={"X-RateLimit-Remaining": "0", "X-RateLimit-Reset": str(reset)})
+        self.assertEqual(self.run_mirror(), 0)
+        self.assertEqual(self.clock.sleeps[0], 3501)
+        self.assertEqual(self.summary()["created"], ["h5vc", "limma", "NewPkg"])
+
     def test_permission_error_stops_creation_and_fails_the_run(self):
         self.http.add("POST", CREATE_URL, 403, {"message": "Resource not accessible by personal access token"})
         self.assertEqual(self.run_mirror(), 1)

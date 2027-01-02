@@ -732,6 +732,15 @@ class LimitTest(ReleasesTestCase):
                          [("BrowserViz", "release"), ("BrowserViz", "devel"), ("DNAcopy", "release"),
                           ("DNAcopy", "devel")])
 
+    def test_listing_waits_for_the_hourly_limit(self):
+        self.web.fault(lambda m, u: m == "GET" and "/orgs/" in u, 403,
+                       body=b'{"message": "API rate limit exceeded"}',
+                       headers={"x-ratelimit-remaining": "0", "x-ratelimit-reset": str(EPOCH + 3000)})
+        code, summary = self.run_main()
+        self.assertEqual(code, 0)
+        self.assertIn(2000, self.clock.sleeps)
+        self.assertEqual(len(summary["published"]), 4)
+
     def test_secondary_rate_limit_on_a_read(self):
         self.web.fault(lambda m, u: m == "GET" and u.endswith("/BrowserViz/releases?per_page=100&page=1"), 403,
                        body=b'{"message": "You have exceeded a secondary rate limit"}', headers={"retry-after": "30"})
